@@ -1,0 +1,15 @@
+name: AI Daily Audit
+
+on:
+  schedule:
+    - cron: "23 11 * * *" # 6:23 AM EST / 7:23 AM EDT (GitHub cron is UTC; staggered per repo)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  audit:
+    uses: jameslac/github-workflows/.github/workflows/ai-daily-audit.yml@main
+    secrets: inherit

@@ -149,7 +149,7 @@ To deliver Google Health-style conversational interactions while keeping data pr
 
 ### Active Repo-Level Checks (`.github/workflows/repo-checks.yml` & `.editorconfig`)
 - **Secret Scanning (`gitleaks/gitleaks-action@v3`)**: Scans commit history and pull requests to prevent accidental leaks of API keys, OAuth tokens, or private keys.
-- **Sensitive & Personal-Data File Guard (`.github/scripts/check-sensitive-files.sh`)**: Blocks tracked keystores/keys (`*.keystore`, `*.jks`, `*.p12`, `*.pfx`, `*.pem`, `*.key`, `keystore.properties`), local/credential configs (`local.properties`, `google-services.json`, `service-account*.json`, `.env*` except `.env.example`/`.env.sample`/`.env.template`), and raw `*.fit` exports outside synthetic `src/test/`, `src/androidTest/`, or `fixtures/` directories.
+- **Sensitive & Personal-Data File Guard (`.github/scripts/check-sensitive-files.sh`)**: Blocks tracked keystores/keys (`*.keystore`, `*.jks`, `*.p12`, `*.pfx`, `*.pem`, `*.key`, `keystore.properties`), local/credential configs (`local.properties`, `google-services.json`, `service-account*.json`, `.env*` except `.env.example`/`.env.sample`/`.env.template`), and raw `*.fit`/`*.gpx`/`*.tcx`/`*.csv` exports outside synthetic `src/test/`, `src/androidTest/`, or `fixtures/` directories.
 - **Workflow & Script Linting (`rhysd/actionlint:1.7.12` + `shellcheck`)**: Validates GitHub Actions YAML syntax, expressions, runner labels, and helper shell scripts.
 - **Shared Formatting Baseline (`.editorconfig`)**: Establishes consistent line endings, indentation, Kotlin line length (`120`), `ktlint_code_style = android_studio`, and Compose PascalCase function naming (`ktlint_function_naming_ignore_when_annotated_with = Composable`).
 

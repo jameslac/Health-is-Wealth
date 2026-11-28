@@ -56,9 +56,9 @@ while IFS= read -r -d '' file; do
         report_violation "$file" "environment secrets file; use .env.example for templates"
       fi
       ;;
-    *.fit)
+    *.fit|*.gpx|*.tcx|*.csv)
       if ! is_synthetic_fixture_path "$file_lower"; then
-        report_violation "$file" "raw .FIT health export outside synthetic test/fixtures path"
+        report_violation "$file" "possible personal health/activity export (.fit/.gpx/.tcx/.csv) outside synthetic test/fixtures path"
       fi
       ;;
   esac

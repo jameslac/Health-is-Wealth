@@ -140,3 +140,33 @@ To deliver Google Health-style conversational interactions while keeping data pr
 2. **AI Provider Interface (`AiInsightProvider`)**:
    - **Cloud BYOK**: Calls the Gemini API directly from the device using the user's encrypted API key.
    - **On-Device (Optional Future)**: Can route simple daily summaries to on-device Gemini Nano via AICore on supported Android devices.
+
+---
+
+## 6. CI Quality Gates, Linters & Validators
+
+**Health-is-Wealth** enforces code quality, architectural boundaries, and public-repo privacy hygiene through automated GitHub Actions checks that scale with the codebase.
+
+### Active Repo-Level Checks (`.github/workflows/repo-checks.yml` & `.editorconfig`)
+- **Secret Scanning (`gitleaks/gitleaks-action@v3`)**: Scans commit history and pull requests to prevent accidental leaks of API keys, OAuth tokens, or private keys.
+- **Sensitive & Personal-Data File Guard (`.github/scripts/check-sensitive-files.sh`)**: Blocks tracked keystores/keys (`*.keystore`, `*.jks`, `*.p12`, `*.pfx`, `*.pem`, `*.key`, `keystore.properties`), local/credential configs (`local.properties`, `google-services.json`, `service-account*.json`, `.env*` except `.env.example`/`.env.sample`/`.env.template`), and raw `*.fit` exports outside synthetic `src/test/`, `src/androidTest/`, or `fixtures/` directories.
+- **Workflow & Script Linting (`rhysd/actionlint:1.7.12` + `shellcheck`)**: Validates GitHub Actions YAML syntax, expressions, runner labels, and helper shell scripts.
+- **Shared Formatting Baseline (`.editorconfig`)**: Establishes consistent line endings, indentation, Kotlin line length (`120`), `ktlint_code_style = android_studio`, and Compose PascalCase function naming (`ktlint_function_naming_ignore_when_annotated_with = Composable`).
+
+### Planned Android & Kotlin Checks (Phased with Architecture)
+
+#### Phase 1 — Activated with the Gradle/Android Scaffold (`android-ci.yml`)
+- **Kotlin Code Formatting Linter**: **Spotless (`com.diffplug.spotless`) wrapping Ktlint** (or Gradle Ktlint plugin / `detekt-formatting`), reading `.editorconfig`; fails CI on drift while keeping local auto-formatting fast.
+- **Static Analysis & Compose Rules**: **Detekt** paired with **`io.nlopez.compose.rules` (`compose-rules`)** to catch Kotlin code smells, coroutine pitfalls, and Compose best practices (`ViewModelForwarding`, `RememberMissing`, `MutableStateAutoboxing`, Modifier ordering). Run with `--continue` in CI so all violations surface in one pass.
+- **Android Lint**: `./gradlew lintDebug` for API compatibility, permissions, accessibility, and Android security checks (cleartext traffic, exported components, Keystore misuse).
+- **Build, Unit Tests & Gradle Wrapper Integrity**: `./gradlew assembleDebug testDebugUnitTest` via `gradle/actions/setup-gradle@v6` with wrapper validation enabled.
+
+#### Phase 2 — Activated as Specific Modules & Systems Land
+- **Architecture Boundary Tests (`Konsist`)**: JUnit tests enforcing `AGENTS.md` structural rules — `:core:domain` (and pure-Kotlin `:core:data`) stay free of `android.*`/`androidx.*` imports, `:integrations:*` modules stay decoupled from each other and from `:feature:*`, every integration implements `HealthConnection`, and raw `android.util.Log` calls cannot leak sensitive health/token payloads.
+- **Room Schema & Migration Validator** (when `:core:database` lands): `exportSchema = true` tracked schema JSON snapshots plus `MigrationTestHelper` tests to prevent destructive migrations of local user health history.
+- **Dependency & Supply-Chain Checks**: Grouped Dependabot updates and dependency boundary/vulnerability checks (`dependency-guard` / GitHub dependency submission).
+- **Release Hardening Checks** (when release builds land): R8/ProGuard verification (`assembleRelease`), manifest security assertions (`allowBackup="false"`, cleartext traffic disabled), and APK size tracking.
+- **Compose UI Snapshot Tests** (optional, as `:core:designsystem` matures): JVM-based screenshot regression tests (Paparazzi or Roborazzi) without emulator overhead.
+
+### Architecture-to-CI Governance
+Per [`AGENTS.md`](../AGENTS.md) (Rule 8), whenever an architectural boundary, module, schema, integration contract, build/release pipeline, or security/privacy constraint is introduced or changed, contributors and agents must evaluate whether a corresponding GitHub Actions check or automated validator should be added or updated.

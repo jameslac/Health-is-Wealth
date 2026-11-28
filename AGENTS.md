@@ -26,7 +26,9 @@ This document defines the architectural principles, codebase structure, and coll
 4. **Local-First & Zero Credential Liability**:
    - All user health data lives locally on the device (SQLite / Room).
    - All API keys and tokens (Garmin Personal API key, Gemini API key, OAuth tokens) live strictly in hardware-backed encrypted device storage (Android Keystore). Never hardcode secrets or log sensitive payloads.
-5. **Keep PR Descriptions Realigned with Latest Logic**:
+5. **Always Work on a Branch & Open a PR for Review**:
+   - Never commit directly to `main`. Whenever starting any work (code, docs, or config), create a new descriptive branch off of the latest `main`, commit your changes there, and open a Pull Request for review.
+6. **Keep PR Descriptions Realigned with Latest Logic**:
    - Whenever you update logic or push new commits to an open PR branch, always realign the PR description (`gh pr edit --body ...`) so it reflects the **current cumulative changes** on the branch rather than leaving stale first-pass notes or superseded assumptions.
 
 ---

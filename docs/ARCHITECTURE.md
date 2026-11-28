@@ -155,11 +155,22 @@ To deliver Google Health-style conversational interactions while keeping data pr
 
 ### Planned Android & Kotlin Checks (Phased with Architecture)
 
-#### Phase 1 — Activated with the Gradle/Android Scaffold (`android-ci.yml`)
-- **Kotlin Code Formatting Linter**: **Spotless (`com.diffplug.spotless`) wrapping Ktlint** (or Gradle Ktlint plugin / `detekt-formatting`), reading `.editorconfig`; fails CI on drift while keeping local auto-formatting fast.
-- **Static Analysis & Compose Rules**: **Detekt** paired with **`io.nlopez.compose.rules` (`compose-rules`)** to catch Kotlin code smells, coroutine pitfalls, and Compose best practices (`ViewModelForwarding`, `RememberMissing`, `MutableStateAutoboxing`, Modifier ordering). Run with `--continue` in CI so all violations surface in one pass.
-- **Android Lint**: `./gradlew lintDebug` for API compatibility, permissions, accessibility, and Android security checks (cleartext traffic, exported components, Keystore misuse).
-- **Build, Unit Tests & Gradle Wrapper Integrity**: `./gradlew assembleDebug testDebugUnitTest` via `gradle/actions/setup-gradle@v6` with wrapper validation enabled.
+#### Phase 1 — Kotlin Quality (`.github/workflows/kotlin-quality.yml`, active) & Android Build (`android-ci.yml`)
+- **Kotlin Formatting (ktlint)**: Standalone ktlint CLI (pinned) reading `.editorconfig`. Kept separate from Gradle on purpose: it needs no plugin wiring, so it never conflicts with the app build setup and runs identically on any machine. Spotless can be layered on later purely for a local `spotlessApply` convenience.
+- **Static Analysis (detekt)**: Standalone detekt CLI (pinned) over the whole repo, optionally customized via `config/detekt/detekt.yml`. Planned follow-up: add the `io.nlopez.compose.rules` ruleset for Compose best practices (`ViewModelForwarding`, `RememberMissing`, `MutableStateAutoboxing`, Modifier ordering).
+- **Path-filtered**: Both jobs only run when `*.kt`/`*.kts`, `.editorconfig`, or detekt config change.
+- **Android Lint, Build & Unit Tests**: Owned by `android-ci.yml` from the app setup work (`lintDebug`, `testDebugUnitTest`, `assembleDebug`/`assembleRelease`).
+
+#### iOS (`.github/workflows/ios-quality.yml`, active but inert until `ios/` exists)
+- Triggers only on changes under `ios/`. Expected layout: a Swift package (`ios/Package.swift`) or an Xcode project/workspace inside `ios/`.
+- **SwiftLint** (`--strict`, optional `.swiftlint.yml` at repo root) on a macOS runner.
+- **Build & Test**: `swift build` + `swift test` for packages, otherwise `xcodebuild ... build` on the first scheme for the iOS Simulator with code signing disabled.
+- **Shared logic**: `core:domain` is pure Kotlin, so a Kotlin Multiplatform shared module is the likely way to avoid duplicating scoring logic on iOS; if adopted, add an iOS-framework compile check to the Kotlin workflow.
+- The sensitive-file guard also blocks `*.p8`, `*.mobileprovision`, and `GoogleService-Info.plist`.
+- `.github/dependabot.yml` currently updates GitHub Actions only; add the `gradle` and `swift` ecosystems when those projects land on `main`.
+
+#### Branch Protection
+No checks are configured as required on `main`; all checks are advisory and merges remain a manual decision.
 
 #### Phase 2 — Activated as Specific Modules & Systems Land
 - **Architecture Boundary Tests (`Konsist`)**: JUnit tests enforcing `AGENTS.md` structural rules — `:core:domain` (and pure-Kotlin `:core:data`) stay free of `android.*`/`androidx.*` imports, `:integrations:*` modules stay decoupled from each other and from `:feature:*`, every integration implements `HealthConnection`, and raw `android.util.Log` calls cannot leak sensitive health/token payloads.

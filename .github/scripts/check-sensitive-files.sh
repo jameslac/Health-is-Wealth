@@ -45,10 +45,10 @@ while IFS= read -r -d '' file; do
   base_lower=$(basename "$file_lower")
 
   case "$base_lower" in
-    *.keystore|*.jks|*.p12|*.pfx|*.pem|*.key|keystore.properties)
-      report_violation "$file" "signing key or private key material"
+    *.keystore|*.jks|*.p12|*.pfx|*.pem|*.key|*.p8|*.mobileprovision|keystore.properties)
+      report_violation "$file" "signing key, provisioning profile, or private key material"
       ;;
-    local.properties|google-services.json|service-account*.json)
+    local.properties|google-services.json|googleservice-info.plist|service-account*.json)
       report_violation "$file" "local or credential configuration file"
       ;;
     .env|.env.*)

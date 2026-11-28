@@ -1,0 +1,78 @@
+name: iOS Code Quality
+
+# Runs only when files under ios/ change, so it is inert until the iOS app exists.
+# Expected layout: ios/ contains either a Swift package (Package.swift) or an Xcode
+# project/workspace. Not a required check; advisory for PR review.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - ".swiftlint.yml"
+      - ".github/workflows/ios-quality.yml"
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - ".swiftlint.yml"
+      - ".github/workflows/ios-quality.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  swiftlint:
+    name: Swift Lint (SwiftLint)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Run SwiftLint
+        run: |
+          if ! command -v swiftlint >/dev/null 2>&1; then
+            brew install swiftlint
+          fi
+          swiftlint lint --strict --reporter github-actions-logging ios
+
+  build-and-test:
+    name: iOS Build & Test
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Build and test
+        run: |
+          set -euo pipefail
+          if [ -f ios/Package.swift ]; then
+            cd ios
+            swift build
+            swift test
+            exit 0
+          fi
+
+          WORKSPACE=$(find ios -maxdepth 2 -name '*.xcworkspace' -not -path '*.xcodeproj/*' | head -n 1)
+          PROJECT=$(find ios -maxdepth 2 -name '*.xcodeproj' | head -n 1)
+          if [ -n "$WORKSPACE" ]; then
+            CONTAINER=(-workspace "$WORKSPACE")
+          elif [ -n "$PROJECT" ]; then
+            CONTAINER=(-project "$PROJECT")
+          else
+            echo "No Package.swift, .xcworkspace or .xcodeproj found under ios/; nothing to build."
+            exit 0
+          fi
+
+          SCHEME=$(xcodebuild "${CONTAINER[@]}" -list -json | python3 -c "import json,sys; d=json.load(sys.stdin); c=d.get('workspace') or d.get('project'); print(c['schemes'][0])")
+          xcodebuild "${CONTAINER[@]}" -scheme "$SCHEME" \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build

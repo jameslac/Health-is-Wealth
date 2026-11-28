@@ -1,0 +1,82 @@
+name: Kotlin Code Quality
+
+# Runs only when Kotlin sources or lint config change. Uses the standalone ktlint and
+# detekt CLIs (pinned versions) so it works without any Gradle plugin wiring and cannot
+# conflict with the app build setup. Not a required check; advisory for PR review.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "**/*.kt"
+      - "**/*.kts"
+      - ".editorconfig"
+      - "config/detekt/**"
+      - ".github/workflows/kotlin-quality.yml"
+  push:
+    branches: [main]
+    paths:
+      - "**/*.kt"
+      - "**/*.kts"
+      - ".editorconfig"
+      - "config/detekt/**"
+      - ".github/workflows/kotlin-quality.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  KTLINT_VERSION: "1.5.0"
+  DETEKT_VERSION: "1.23.8"
+
+jobs:
+  ktlint:
+    name: Kotlin Format (ktlint)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install ktlint
+        run: |
+          curl -sSfL -o ktlint "https://github.com/pinterest/ktlint/releases/download/${KTLINT_VERSION}/ktlint"
+          chmod a+x ktlint
+
+      - name: Run ktlint (reads .editorconfig)
+        run: ./ktlint "**/*.kt" "**/*.kts" "!**/build/**"
+
+  detekt:
+    name: Kotlin Static Analysis (detekt)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install detekt CLI
+        run: |
+          curl -sSfL -o detekt-cli.zip "https://github.com/detekt/detekt/releases/download/v${DETEKT_VERSION}/detekt-cli-${DETEKT_VERSION}.zip"
+          unzip -q detekt-cli.zip
+
+      - name: Run detekt
+        run: |
+          CONFIG_ARGS=""
+          if [ -f config/detekt/detekt.yml ]; then
+            CONFIG_ARGS="--config config/detekt/detekt.yml"
+          fi
+          # shellcheck disable=SC2086
+          "detekt-cli-${DETEKT_VERSION}/bin/detekt-cli" --build-upon-default-config $CONFIG_ARGS \
+            --input . --excludes "**/build/**,**/.gradle/**"

@@ -1,0 +1,12 @@
+version: 2
+updates:
+  # Keeps pinned GitHub Action versions current. Add `gradle` (and `swift`) ecosystems
+  # here once the Android/iOS projects land on main.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      github-actions:
+        patterns:
+          - "*"

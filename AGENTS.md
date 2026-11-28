@@ -26,6 +26,10 @@ This document defines the architectural principles, codebase structure, and coll
 4. **Local-First & Zero Credential Liability**:
    - All user health data lives locally on the device (SQLite / Room).
    - All API keys and tokens (Garmin Personal API key, Gemini API key, OAuth tokens) live strictly in hardware-backed encrypted device storage (Android Keystore). Never hardcode secrets or log sensitive payloads.
+5. **Public Repository Hygiene**:
+   - Treat this repository as **public at all times**. Never commit, push, or deploy anything sensitive—including API keys, OAuth tokens, signing keystores, `local.properties` / `.env` files, personal health exports (e.g., real `.FIT` files or JSON dumps), PII, or private/internal endpoints.
+   - Use strictly synthetic or anonymized fixtures for tests and examples, and ensure sensitive local files are covered by `.gitignore` before committing.
+   - Review GitHub Actions workflows and PRs for secret exposure (e.g., avoid passing secrets to untrusted fork PRs or echoing sensitive values in logs).
 5. **Always Work on a Branch & Open a PR for Review**:
    - Never commit directly to `main`. Whenever starting any work (code, docs, or config), create a new descriptive branch off of the latest `main`, commit your changes there, and open a Pull Request for review.
 6. **Keep PR Descriptions Realigned with Latest Logic**:

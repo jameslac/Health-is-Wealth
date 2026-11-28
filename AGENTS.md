@@ -30,6 +30,8 @@ This document defines the architectural principles, codebase structure, and coll
    - Treat this repository as **public at all times**. Never commit, push, or deploy anything sensitive—including API keys, OAuth tokens, signing keystores, `local.properties` / `.env` files, personal health exports (e.g., real `.FIT` files or JSON dumps), PII, or private/internal endpoints.
    - Use strictly synthetic or anonymized fixtures for tests and examples, and ensure sensitive local files are covered by `.gitignore` before committing.
    - Review GitHub Actions workflows and PRs for secret exposure (e.g., avoid passing secrets to untrusted fork PRs or echoing sensitive values in logs).
+5. **Always Work on a Branch & Open a PR for Review**:
+   - Never commit directly to `main`. Whenever starting any work (code, docs, or config), create a new descriptive branch off of the latest `main`, commit your changes there, and open a Pull Request for review.
 6. **Keep PR Descriptions Realigned with Latest Logic**:
    - Whenever you update logic or push new commits to an open PR branch, always realign the PR description (`gh pr edit --body ...`) so it reflects the **current cumulative changes** on the branch rather than leaving stale first-pass notes or superseded assumptions.
 

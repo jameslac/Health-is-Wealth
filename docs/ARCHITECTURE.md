@@ -53,22 +53,28 @@ The project is organized into clean, decoupled modules so contributors can work 
 
 ```text
 Health-is-Wealth/
-├── app/                          # Android application entrypoint, navigation, DI wiring
+├── app/                          # [Initialized] Android application entrypoint, Compose shell, DI wiring
 ├── core/
-│   ├── domain/                   # Pure Kotlin: Canonical models, HealthConnection interfaces, scoring logic
-│   ├── database/                 # Room SQLite database entities, DAOs, local data repositories
-│   ├── security/                 # Android Keystore wrapper for Personal API keys & AI tokens
-│   └── designsystem/             # Reusable Jetpack Compose theme, typography, rings, charts, cards
-├── integrations/
+│   ├── domain/                   # [Initialized] Pure Kotlin: Canonical models, build metadata, HealthConnection interfaces, scoring logic
+│   ├── database/                 # [Planned] Room SQLite database entities, DAOs, local data repositories
+│   ├── security/                 # [Planned] Android Keystore wrapper for Personal API keys & AI tokens
+│   └── designsystem/             # [Planned] Reusable Jetpack Compose theme, typography, rings, charts, cards
+├── integrations/                 # [Planned]
 │   ├── garmin/                   # Primary: Official Garmin Personal API (JSON + .FIT parser)
 │   │                             # Secondary: Optional Unofficial Garmin Connect adapter
 │   ├── fitbit/                   # Fitbit Web API integration (for Fitbit users)
 │   └── health-connect/           # Android Health Connect integration (for Google Health / OS sync)
-└── feature/
+└── feature/                      # [Planned]
     ├── dashboard/                # Daily overview, customizable metric pillars, trend charts
     ├── ai-coach/                 # Google Health-inspired conversational insights & daily briefings
     └── connections/              # UI for managing wearable connections, API keys, and sync status
 ```
+
+### Build, CI & Distribution
+
+- **Build Stack**: Gradle `8.13` (Kotlin DSL + Version Catalog in `gradle/libs.versions.toml`), AGP `8.13.0`, Kotlin `2.2.10`, Jetpack Compose BOM `2025.12.00`, `minSdk = 26`, `compileSdk = 36`, `targetSdk = 36`, JVM 17.
+- **PR Verification ([`.github/workflows/android-ci.yml`](../.github/workflows/android-ci.yml))**: Runs `:core:domain:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, and unsigned R8 `:app:assembleRelease` on every PR targeting `main` without requiring signing secrets.
+- **Signed Releases ([`.github/workflows/release.yml`](../.github/workflows/release.yml))**: Triggered on `vX.Y.Z` tags or manual `workflow_dispatch`, signs both APK (for GitHub Releases + Obtainium) and AAB (for optional Play Store Internal Testing) using repository secrets. See [`docs/DISTRIBUTION.md`](DISTRIBUTION.md).
 
 ---
 

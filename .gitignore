@@ -1,0 +1,35 @@
+# Gradle & build artifacts
+.gradle/
+build/
+*/build/
+*/*/build/
+captures/
+.cxx/
+.externalNativeBuild/
+
+# Local environment & IDE
+local.properties
+.idea/
+*.iml
+.DS_Store
+*.hprof
+
+# Signing credentials & secrets (Public Repo Hygiene)
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+keystore.properties
+*.secrets.properties
+.env
+.env.*
+google-services.json
+play-service-account*.json
+
+# Personal health exports
+*.fit
+*.FIT
+*.tcx
+*.gpx

@@ -1,19 +1,19 @@
 name: iOS Code Quality
 
-# Runs only when files under ios/ change, so it is inert until the iOS app exists.
-# Expected layout: ios/ contains either a Swift package (Package.swift) or an Xcode
-# project/workspace. Not a required check; advisory for PR review.
+# Runs only when files under iosApp/ change, so it is inert until the iOS wrapper exists.
+# iosApp/ is the thin Xcode project that hosts the Kotlin Multiplatform framework built
+# from composeApp (the Xcode build phase calls Gradle). Not a required check.
 on:
   pull_request:
     branches: [main]
     paths:
-      - "ios/**"
+      - "iosApp/**"
       - ".swiftlint.yml"
       - ".github/workflows/ios-quality.yml"
   push:
     branches: [main]
     paths:
-      - "ios/**"
+      - "iosApp/**"
       - ".swiftlint.yml"
       - ".github/workflows/ios-quality.yml"
   workflow_dispatch:
@@ -40,10 +40,10 @@ jobs:
           if ! command -v swiftlint >/dev/null 2>&1; then
             brew install swiftlint
           fi
-          swiftlint lint --strict --reporter github-actions-logging ios
+          swiftlint lint --strict --reporter github-actions-logging iosApp
 
-  build-and-test:
-    name: iOS Build & Test
+  build:
+    name: iOS Build (Simulator, unsigned)
     runs-on: macos-latest
     steps:
       - name: Checkout repository
@@ -51,28 +51,28 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Build and test
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Provide placeholder Local.xcconfig
+        run: |
+          # Local.xcconfig is gitignored (per-developer Bundle ID / team). CI uses the example.
+          find iosApp -name 'Local.xcconfig.example' | while read -r example; do
+            cp "$example" "$(dirname "$example")/Local.xcconfig"
+          done
+
+      - name: Build iosApp
         run: |
           set -euo pipefail
-          if [ -f ios/Package.swift ]; then
-            cd ios
-            swift build
-            swift test
+          PROJECT=$(find iosApp -maxdepth 2 -name '*.xcodeproj' | head -n 1)
+          if [ -z "$PROJECT" ]; then
+            echo "No .xcodeproj found under iosApp/; nothing to build."
             exit 0
           fi
-
-          WORKSPACE=$(find ios -maxdepth 2 -name '*.xcworkspace' -not -path '*.xcodeproj/*' | head -n 1)
-          PROJECT=$(find ios -maxdepth 2 -name '*.xcodeproj' | head -n 1)
-          if [ -n "$WORKSPACE" ]; then
-            CONTAINER=(-workspace "$WORKSPACE")
-          elif [ -n "$PROJECT" ]; then
-            CONTAINER=(-project "$PROJECT")
-          else
-            echo "No Package.swift, .xcworkspace or .xcodeproj found under ios/; nothing to build."
-            exit 0
-          fi
-
-          SCHEME=$(xcodebuild "${CONTAINER[@]}" -list -json | python3 -c "import json,sys; d=json.load(sys.stdin); c=d.get('workspace') or d.get('project'); print(c['schemes'][0])")
-          xcodebuild "${CONTAINER[@]}" -scheme "$SCHEME" \
+          SCHEME=$(xcodebuild -project "$PROJECT" -list -json | python3 -c "import json,sys; print(json.load(sys.stdin)['project']['schemes'][0])")
+          xcodebuild -project "$PROJECT" -scheme "$SCHEME" \
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO build

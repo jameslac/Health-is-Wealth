@@ -6,14 +6,16 @@ This document outlines the architectural design and module plan for **Health-is-
 
 ## 1. High-Level System Overview
 
-**Health-is-Wealth** uses a **Local-First, Bring-Your-Own-Key (BYOK)** architecture on Android. There is no centralized cloud backend storing user credentials or personal health records.
+**Health-is-Wealth** uses a **Local-First, Bring-Your-Own-Key (BYOK)** architecture built with **Kotlin Multiplatform (KMP) + Compose Multiplatform**, targeting both **Android and iOS** from a shared Kotlin codebase. There is no centralized cloud backend storing user credentials or personal health records.
 
 ```mermaid
 flowchart TD
-    subgraph External["External Sources (Pull / Local)"]
+    subgraph External["External & On-Device Sources"]
         GP["Garmin Personal API\n(Official JSON & .FIT)"]
         GU["Garmin Unofficial API\n(Fallback Adapter)"]
-        FB["Fitbit / Health Connect\n(Future Connections)"]
+        PL["Polar AccessLink API\n(Official OAuth2 JSON)"]
+        AH["Apple HealthKit\n(iOS On-Device)"]
+        FB["Fitbit / Health Connect\n(Android / Cloud)"]
         AI_API["Gemini API / On-Device AI"]
     end
 
@@ -21,20 +23,22 @@ flowchart TD
         HC["HealthConnection Interface\n(Capability-Based Contract)"]
     end
 
-    subgraph Core["Core Layer (:core:*)"]
+    subgraph Core["Shared KMP Core (:core:* — commonMain)"]
         DOM["Canonical Domain Models\nTier 1: Raw Biometrics\nTier 2: Native & Synthesized Signals"]
         ENG["Interpretation & Scoring Engine"]
-        DB[("Local SQLite (Room)\n& Encrypted Keystore")]
+        DB[("Local SQLite (Room KMP / SQLDelight)\n& Keystore / Keychain")]
     end
 
-    subgraph Features["Presentation Layer (:feature:*)"]
-        UI["Adaptive Dashboard UI\n(Jetpack Compose)"]
+    subgraph Features["Shared UI (:feature:* — Compose Multiplatform)"]
+        UI["Adaptive Dashboard UI\n(Android & iOS)"]
         COACH["Conversational AI Coach"]
         SETTINGS["Connections & Key Manager"]
     end
 
     GP --> HC
     GU --> HC
+    PL --> HC
+    AH --> HC
     FB --> HC
     HC --> DOM
     DOM --> ENG
@@ -49,21 +53,27 @@ flowchart TD
 
 ## 2. Module Structure Plan
 
-The project is organized into clean, decoupled modules so contributors can work on an integration or a UI feature independently:
+The project is organized into decoupled **Kotlin Multiplatform** modules (`commonMain` shared code with thin `androidMain` / `iosMain` platform wrappers) so contributors can work on an integration or a UI feature independently:
 
 ```text
 Health-is-Wealth/
-├── app/                          # Android application entrypoint, navigation, DI wiring
+├── composeApp/                   # Shared Compose Multiplatform entrypoint, navigation, DI wiring
+│   ├── src/commonMain/           # Shared App composable & navigation graph
+│   ├── src/androidMain/          # Android Activity & platform bindings
+│   └── src/iosMain/              # iOS ComposeUIViewController entrypoint
+├── iosApp/                       # Thin Xcode project hosting the compiled KMP XCFramework
 ├── core/
-│   ├── domain/                   # Pure Kotlin: Canonical models, HealthConnection interfaces, scoring logic
-│   ├── database/                 # Room SQLite database entities, DAOs, local data repositories
-│   ├── security/                 # Android Keystore wrapper for Personal API keys & AI tokens
-│   └── designsystem/             # Reusable Jetpack Compose theme, typography, rings, charts, cards
+│   ├── domain/                   # commonMain: Canonical models, HealthConnection interfaces, scoring logic
+│   ├── database/                 # Room KMP / SQLDelight local SQLite entities, DAOs, repositories
+│   ├── security/                 # expect/actual secure storage (Android Keystore / iOS Keychain)
+│   └── designsystem/             # Shared Compose Multiplatform theme, typography, rings, charts, cards
 ├── integrations/
-│   ├── garmin/                   # Primary: Official Garmin Personal API (JSON + .FIT parser)
+│   ├── garmin/                   # Primary: Official Garmin Personal API (JSON + .FIT parser via Ktor)
 │   │                             # Secondary: Optional Unofficial Garmin Connect adapter
+│   ├── polar/                    # Official Polar AccessLink API (OAuth2: HR, sleep, Nightly Recharge, workouts)
+│   ├── apple-health/             # iosMain: On-device Apple HealthKit bridge
 │   ├── fitbit/                   # Fitbit Web API integration (for Fitbit users)
-│   └── health-connect/           # Android Health Connect integration (for Google Health / OS sync)
+│   └── health-connect/           # androidMain: On-device Android Health Connect integration
 └── feature/
     ├── dashboard/                # Daily overview, customizable metric pillars, trend charts
     ├── ai-coach/                 # Google Health-inspired conversational insights & daily briefings
@@ -74,12 +84,14 @@ Health-is-Wealth/
 
 ## 3. Solving the "Different Wearables, Different Metrics" Problem
 
-A core architectural challenge is that Garmin, Fitbit, and Whoop conceptualize health metrics differently:
+A core architectural challenge is that Garmin, Polar, Apple Health, Fitbit, and Whoop conceptualize health metrics differently:
 - **Garmin** has *Body Battery* (a continuous 0–100 energy curve that drains and recharges all day), *Stress* (0–100 continuous), and *Training Readiness*.
+- **Polar** has *Nightly Recharge* (combining *ANS Charge* from overnight HRV/HR/breathing + *Sleep Charge*) and *Cardio Load*.
+- **Apple Health** acts primarily as a high-fidelity aggregator of raw physiological samples and workouts across Apple Watch and third-party apps.
 - **Fitbit** has a single morning *Daily Readiness Score* and *Sleep Score*.
 - **Whoop** organizes everything into three daily buckets: *Recovery %*, *Day Strain (0–21)*, and *Sleep Performance*.
 
-If we hardcode our app strictly around one vendor's model, other wearables feel broken—or we throw away Garmin's best features (like real-time Body Battery drain).
+If we hardcode our app strictly around one vendor's model, other wearables feel broken—or we throw away vendor-specific strengths (like real-time Body Battery drain or Polar's ANS Charge).
 
 ### The Two-Tier Canonical Data Model (Hybrid Preservation Strategy)
 
@@ -112,7 +124,7 @@ Every wearable integration implements the `HealthConnection` interface in `core:
 
 ```kotlin
 interface HealthConnection {
-    val id: String                      // e.g., "garmin_personal", "fitbit", "health_connect"
+    val id: String                      // e.g., "garmin_personal", "polar", "apple_health", "fitbit", "health_connect"
     val displayName: String
     val capabilities: Set<Capability>   // Declares which Tier 1 & Tier 2 data types this source provides
 
@@ -121,13 +133,16 @@ interface HealthConnection {
 }
 ```
 
-### Garmin Dual-Source Strategy (`:integrations:garmin`)
-1. **Primary (`GarminPersonalApiClient`)**:
-   - Uses the user's official Garmin Connect Personal API Key.
-   - Pulls Activity Data (JSON & raw `.FIT` files), Health Data (JSON), and Women's Health Data (JSON).
-2. **Secondary Fallback (`GarminUnofficialAdapter`)**:
-   - Optional adapter implementing the same internal data-fetcher interface.
-   - Only invoked if the user enables it for a specific metric not yet exposed by the Personal API.
+### Primary Planned Connections
+1. **Garmin (`:integrations:garmin`)**:
+   - **Primary (`GarminPersonalApiClient`)**: Uses the official Garmin Connect Personal API key to pull Activity Data (JSON & raw `.FIT` files), Health Data (JSON), and Women's Health Data (JSON).
+   - **Secondary Fallback (`GarminUnofficialAdapter`)**: Optional adapter implementing the same internal data-fetcher interface, invoked only if enabled for a metric not exposed by the Personal API.
+2. **Polar (`:integrations:polar`)**:
+   - Uses the official **Polar AccessLink API** (OAuth2 over HTTPS via Ktor in `commonMain`) to pull Heart Rate, Sleep, Nightly Recharge / ANS Charge, Exercises, and Daily Activity on both Android and iOS.
+3. **Apple Health (`:integrations:apple-health`)**:
+   - iOS-only (`iosMain`) on-device bridge wrapping **HealthKit** (`HKHealthStore`) to read physiological time-series, sleep stages, HRV, and workouts directly from Apple Health.
+4. **Fitbit & Android Health Connect (`:integrations:fitbit`, `:integrations:health-connect`)**:
+   - Extensible connections for Fitbit Web API and Android's on-device Health Connect (`androidMain`).
 
 ---
 
@@ -135,21 +150,31 @@ interface HealthConnection {
 
 To deliver Google Health-style conversational interactions while keeping data private:
 1. **Context Builder (`HealthContextAssembler`)**:
-   - Queries local SQLite for relevant summaries (e.g., last 7 days of sleep, HRV trends, Body Battery / readiness, recent `.FIT` workout summaries).
+   - Queries local SQLite for relevant summaries (e.g., last 7 days of sleep, HRV trends, Body Battery / Nightly Recharge / readiness, recent `.FIT` workout summaries).
    - Packages a compact, structured JSON/Markdown context snapshot.
 2. **AI Provider Interface (`AiInsightProvider`)**:
    - **Cloud BYOK**: Calls the Gemini API directly from the device using the user's encrypted API key.
-   - **On-Device (Optional Future)**: Can route simple daily summaries to on-device Gemini Nano via AICore on supported Android devices.
+   - **On-Device (Optional Future)**: Can route simple daily summaries to on-device models (e.g., Gemini Nano via AICore on Android or Apple Foundation Models on iOS) where supported.
 
 ---
 
-## 6. CI Quality Gates, Linters & Validators
+## 6. Build, Signing & Distribution Strategy (Android & iOS)
+
+Because this is a private-first project shared among technical friends rather than a public store release:
+- **Android**: Standard `.apk` builds (or GitHub Release artifacts) install directly with no signing expiration or developer fee.
+- **iOS**:
+  - **Per-Developer Bundle IDs**: HealthKit requires an explicit Bundle ID. Local signing settings and developer-specific Bundle IDs belong in a gitignored `Local.xcconfig` so multiple contributors can build with their own Apple IDs without conflicts.
+  - **Free Local Testing (Personal Team)**: Standard foreground HealthKit reads and Polar/Garmin HTTPS APIs work on physical iPhones via Xcode (`xcodebuild` + `xcrun devicectl`). Free profiles expire every 7 days and can be auto-refreshed over local Wi-Fi via a macOS `launchd` LaunchAgent when on the same network. *(HealthKit Background Delivery and TestFlight require a paid Apple Developer Program membership.)*
+
+---
+
+## 7. CI Quality Gates, Linters & Validators
 
 **Health-is-Wealth** enforces code quality, architectural boundaries, and public-repo privacy hygiene through automated GitHub Actions checks that scale with the codebase.
 
 ### Active Repo-Level Checks (`.github/workflows/repo-checks.yml` & `.editorconfig`)
 - **Secret Scanning (`gitleaks/gitleaks-action@v3`)**: Scans commit history and pull requests to prevent accidental leaks of API keys, OAuth tokens, or private keys.
-- **Sensitive & Personal-Data File Guard (`.github/scripts/check-sensitive-files.sh`)**: Blocks tracked keystores/keys (`*.keystore`, `*.jks`, `*.p12`, `*.pfx`, `*.pem`, `*.key`, `keystore.properties`), local/credential configs (`local.properties`, `google-services.json`, `service-account*.json`, `.env*` except `.env.example`/`.env.sample`/`.env.template`), and raw `*.fit`/`*.gpx`/`*.tcx`/`*.csv` exports outside synthetic `src/test/`, `src/androidTest/`, or `fixtures/` directories.
+- **Sensitive & Personal-Data File Guard (`.github/scripts/check-sensitive-files.sh`)**: Blocks tracked keystores/keys (`*.keystore`, `*.jks`, `*.p12`, `*.pfx`, `*.pem`, `*.key`, `keystore.properties`), local/credential configs (`local.properties`, `Local.xcconfig`, `google-services.json`, `service-account*.json`, `.env*` except `.env.example`/`.env.sample`/`.env.template`), and raw `*.fit`/`*.gpx`/`*.tcx`/`*.csv` exports outside synthetic `src/test/`, `src/androidTest/`, or `fixtures/` directories.
 - **Workflow & Script Linting (`rhysd/actionlint:1.7.12` + `shellcheck`)**: Validates GitHub Actions YAML syntax, expressions, runner labels, and helper shell scripts.
 - **Shared Formatting Baseline (`.editorconfig`)**: Establishes consistent line endings, indentation, Kotlin line length (`120`), `ktlint_code_style = android_studio`, and Compose PascalCase function naming (`ktlint_function_naming_ignore_when_annotated_with = Composable`).
 
@@ -161,23 +186,23 @@ To deliver Google Health-style conversational interactions while keeping data pr
 - **Path-filtered**: Both jobs only run when `*.kt`/`*.kts`, `.editorconfig`, or detekt config change.
 - **Android Lint, Build & Unit Tests**: Owned by `android-ci.yml` from the app setup work (`lintDebug`, `testDebugUnitTest`, `assembleDebug`/`assembleRelease`).
 
-#### iOS (`.github/workflows/ios-quality.yml`, active but inert until `ios/` exists)
-- Triggers only on changes under `ios/`. Expected layout: a Swift package (`ios/Package.swift`) or an Xcode project/workspace inside `ios/`.
-- **SwiftLint** (`--strict`, optional `.swiftlint.yml` at repo root) on a macOS runner.
-- **Build & Test**: `swift build` + `swift test` for packages, otherwise `xcodebuild ... build` on the first scheme for the iOS Simulator with code signing disabled.
-- **Shared logic**: `core:domain` is pure Kotlin, so a Kotlin Multiplatform shared module is the likely way to avoid duplicating scoring logic on iOS; if adopted, add an iOS-framework compile check to the Kotlin workflow.
-- The sensitive-file guard also blocks `*.p8`, `*.mobileprovision`, and `GoogleService-Info.plist`.
+#### iOS (`.github/workflows/ios-quality.yml`, active but inert until `iosApp/` exists)
+- Triggers only on changes under `iosApp/` (the thin Xcode wrapper hosting the compiled KMP framework from `composeApp`).
+- **SwiftLint** (`--strict`, optional `.swiftlint.yml` at repo root) on the small amount of Swift in `iosApp/`.
+- **Build**: `xcodebuild build` of the `iosApp` project for the iOS Simulator with code signing disabled. The workflow copies a `Local.xcconfig.example` (if present) to the gitignored `Local.xcconfig`, so per-developer Bundle IDs never need to be committed. The Xcode build phase invokes Gradle to build the KMP framework.
+- **Shared Kotlin**: `commonMain`/`iosMain` Kotlin is covered by `kotlin-quality.yml` (ktlint, detekt). A Gradle compile check of the iOS targets (e.g. `compileKotlinIosSimulatorArm64`) should be added alongside the first `iosMain` code.
+- The sensitive-file guard blocks `Local.xcconfig`, `*.p8`, `*.mobileprovision`, and `GoogleService-Info.plist`.
 - `.github/dependabot.yml` currently updates GitHub Actions only; add the `gradle` and `swift` ecosystems when those projects land on `main`.
 
 #### Branch Protection
 No checks are configured as required on `main`; all checks are advisory and merges remain a manual decision.
 
 #### Phase 2 — Activated as Specific Modules & Systems Land
-- **Architecture Boundary Tests (`Konsist`)**: JUnit tests enforcing `AGENTS.md` structural rules — `:core:domain` (and pure-Kotlin `:core:data`) stay free of `android.*`/`androidx.*` imports, `:integrations:*` modules stay decoupled from each other and from `:feature:*`, every integration implements `HealthConnection`, and raw `android.util.Log` calls cannot leak sensitive health/token payloads.
+- **Architecture Boundary Tests (`Konsist`)**: JUnit tests enforcing `AGENTS.md` structural rules — `commonMain` source sets (e.g. `:core:domain`) stay free of `android.*`/`androidx.*`/`platform.*` imports, with platform APIs only behind `expect`/`actual` in `androidMain`/`iosMain`, `:integrations:*` modules stay decoupled from each other and from `:feature:*`, every integration implements `HealthConnection`, secrets only go through the `core:security` secure-storage wrapper, and raw `android.util.Log` calls cannot leak sensitive health/token payloads.
 - **Room Schema & Migration Validator** (when `:core:database` lands): `exportSchema = true` tracked schema JSON snapshots plus `MigrationTestHelper` tests to prevent destructive migrations of local user health history.
 - **Dependency & Supply-Chain Checks**: Grouped Dependabot updates and dependency boundary/vulnerability checks (`dependency-guard` / GitHub dependency submission).
 - **Release Hardening Checks** (when release builds land): R8/ProGuard verification (`assembleRelease`), manifest security assertions (`allowBackup="false"`, cleartext traffic disabled), and APK size tracking.
 - **Compose UI Snapshot Tests** (optional, as `:core:designsystem` matures): JVM-based screenshot regression tests (Paparazzi or Roborazzi) without emulator overhead.
 
 ### Architecture-to-CI Governance
-Per [`AGENTS.md`](../AGENTS.md) (Rule 8), whenever an architectural boundary, module, schema, integration contract, build/release pipeline, or security/privacy constraint is introduced or changed, contributors and agents must evaluate whether a corresponding GitHub Actions check or automated validator should be added or updated.
+Per [`AGENTS.md`](../AGENTS.md) (Rule 9), whenever an architectural boundary, module, schema, integration contract, build/release pipeline, or security/privacy constraint is introduced or changed, contributors and agents must evaluate whether a corresponding GitHub Actions check or automated validator should be added or updated.

@@ -48,7 +48,7 @@ while IFS= read -r -d '' file; do
     *.keystore|*.jks|*.p12|*.pfx|*.pem|*.key|*.p8|*.mobileprovision|keystore.properties)
       report_violation "$file" "signing key, provisioning profile, or private key material"
       ;;
-    local.properties|google-services.json|googleservice-info.plist|service-account*.json)
+    local.properties|local.xcconfig|google-services.json|googleservice-info.plist|service-account*.json)
       report_violation "$file" "local or credential configuration file"
       ;;
     .env|.env.*)

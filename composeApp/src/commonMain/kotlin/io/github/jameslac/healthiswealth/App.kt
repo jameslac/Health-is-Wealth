@@ -267,23 +267,23 @@ private fun AppUpdateActions(
 }
 
 private fun updateStatusMessage(state: AppUpdateUiState): String = when (state) {
-        AppUpdateUiState.Idle ->
-            "Check GitHub Releases directly to download and install newer signed builds."
-        AppUpdateUiState.Checking ->
-            "Checking GitHub Releases for a newer version..."
-        AppUpdateUiState.UpToDate ->
-            "You are running the latest published release."
-        is AppUpdateUiState.Available ->
-            "Update available: ${state.release.tagName} (build ${state.release.versionCode})."
-        AppUpdateUiState.Downloading ->
-            "Downloading signed APK from GitHub Releases..."
-        AppUpdateUiState.InstallPrompted ->
-            "Android installer opened. Confirm the prompt to update in place."
-        AppUpdateUiState.PermissionRequired ->
-            "Enable \"Install unknown apps\" for Health is Wealth, then tap Retry Install."
-        is AppUpdateUiState.Error ->
-            state.message
-    }
+    AppUpdateUiState.Idle ->
+        "Check GitHub Releases directly to download and install newer signed builds."
+    AppUpdateUiState.Checking ->
+        "Checking GitHub Releases for a newer version..."
+    AppUpdateUiState.UpToDate ->
+        "You are running the latest published release."
+    is AppUpdateUiState.Available ->
+        "Update available: ${state.release.tagName} (build ${state.release.versionCode})."
+    AppUpdateUiState.Downloading ->
+        "Downloading signed APK from GitHub Releases..."
+    AppUpdateUiState.InstallPrompted ->
+        "Android installer opened. Confirm the prompt to update in place."
+    AppUpdateUiState.PermissionRequired ->
+        "Enable \"Install unknown apps\" for Health is Wealth, then tap Retry Install."
+    is AppUpdateUiState.Error ->
+        state.message
+}
 
 @Composable
 private fun BuildMetadataRow(label: String, value: String) {

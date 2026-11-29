@@ -1,0 +1,33 @@
+version: 2
+updates:
+  # Pinned GitHub Action versions.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+
+  # Kotlin Multiplatform build (Gradle wrapper, plugins, version catalog, dependencies).
+  # Dependabot reports an error for this entry until the root Gradle project exists on main.
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      gradle-dependencies:
+        patterns:
+          - "*"
+
+  # Swift Package Manager dependencies of the thin iOS wrapper.
+  # Dependabot reports an error for this entry until iosApp/ has SwiftPM dependencies.
+  - package-ecosystem: "swift"
+    directory: "/iosApp"
+    schedule:
+      interval: "weekly"
+    groups:
+      swift-dependencies:
+        patterns:
+          - "*"

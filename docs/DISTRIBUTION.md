@@ -8,14 +8,14 @@ This document explains how **Health is Wealth** is built, signed, installed on y
 
 | Method | Cost | Update Experience on Phone | Tradeoffs & Notes |
 | --- | --- | --- | --- |
-| **GitHub Releases + Obtainium** *(Implemented default)* | **$0** | Obtainium checks GitHub Releases and notifies / prompts a one-tap in-place APK update. | Free and zero vendor lock-in; requires installing Obtainium on your phone. See **Android Developer Verification (2026–2027)** below. |
+| **GitHub Releases + Obtainium** *(Chosen default)* | **$0** | Obtainium checks GitHub Releases and notifies / prompts a one-tap in-place APK update. | Free and zero vendor lock-in; requires installing Obtainium on your phone. See **Android Developer Verification (2026–2027)** below. |
 | **Google Play Console — Internal Testing Track** | **$25** one-time | **Fully automatic** native Play Store updates with zero extra client app. | Up to 100 invited testers (e.g., just your Google account). Publishes quickly without public store review. Note: Google's **12 testers for 14 days** rule only applies to **Production** access, *not* Internal Testing. |
 | **Firebase App Distribution** | **$0** (Spark plan) | Notifications and one-tap updates via the **Firebase App Tester** app. | Easy closed-tester invites and optional Crashlytics, but requires setting up a Firebase project and installing Firebase App Tester. |
 | **Direct USB / Wireless ADB** | **$0** | Manual install from your laptop (`android run` or `adb install`). | Fast for local debugging and bypasses sideloading restrictions, but requires a computer connection for every update. |
 
 ### Recommended Choice
 
-- **Start for $0 with GitHub Releases + Obtainium** (already automated by [`.github/workflows/release.yml`](../.github/workflows/release.yml)).
+- **Primary Setup: GitHub Releases + Obtainium ($0)** (already automated by [`.github/workflows/release.yml`](../.github/workflows/release.yml)).
 - **Android Developer Verification (2026–2027 Note)**: Google began enforcing Developer Verification regionally in Sept 2026, with a global rollout starting **January 2027**. On certified Android devices, unverified sideloaded APKs require either a 24-hour "Advanced Flow" bypass or ADB/Shizuku. To keep **$0** sideloading smooth without the 24-hour flow, register a free **Android Developer Console "Limited Distribution" account** (no $25 fee, no government ID required—just a Google account with 2-Step Verification and a payments profile for name/address confirmation), which supports direct distribution to up to **20 personal devices**.
 - If you later want completely hands-free native Play Store background updates (or plan to share broadly), paying the **$25 one-time Play Console fee** and uploading the `.aab` produced by `release.yml` to **Internal Testing** is a clean upgrade path.
 
@@ -78,7 +78,7 @@ In GitHub: **Settings → Secrets and variables → Actions → New repository s
 
 1. **Cut `v0.1.0`**:
    - Go to **Actions → Release Android App → Run workflow** and enter `0.1.0` (or push tag `git tag v0.1.0 && git push origin v0.1.0`).
-   - CI builds, signs, verifies with `apksigner`, publishes GitHub Release `v0.1.0` with `health-is-wealth-v0.1.0.apk`, and uploads the `.aab` as a workflow artifact.
+   - CI builds `:composeApp`, signs, verifies with `apksigner`, publishes GitHub Release `v0.1.0` with `health-is-wealth-v0.1.0.apk`, and uploads the `.aab` as a workflow artifact.
 2. **Install via Obtainium on Android**:
    - Install [Obtainium](https://github.com/ImranR98/Obtainium).
    - Tap **Add App**, enter `https://github.com/jameslac/Health-is-Wealth`, keep GitHub as the source, and tap **Install**.

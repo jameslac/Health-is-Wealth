@@ -7,8 +7,14 @@ captures/
 .cxx/
 .externalNativeBuild/
 
+# Xcode & iOS build artifacts
+DerivedData/
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+
 # Local environment & IDE
 local.properties
+Local.xcconfig
 .idea/
 *.iml
 .DS_Store
@@ -21,11 +27,18 @@ local.properties
 *.pfx
 *.pem
 *.key
+*.p8
+*.mobileprovision
 keystore.properties
 *.secrets.properties
 .env
 .env.*
+!.env.example
+!.env.sample
+!.env.template
 google-services.json
+GoogleService-Info.plist
+service-account*.json
 play-service-account*.json
 
 # Personal health exports
@@ -33,3 +46,4 @@ play-service-account*.json
 *.FIT
 *.tcx
 *.gpx
+*.csv

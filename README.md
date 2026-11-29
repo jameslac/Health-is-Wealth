@@ -1,38 +1,48 @@
 # Health-is-Wealth
 
-A local-first, privacy-centric Android health and performance app combining pluggable wearable integrations, clear daily synthesis, and Bring-Your-Own-Key (BYOK) AI coaching.
+A local-first, privacy-centric mobile health and performance app (**Android & iOS** via Kotlin Multiplatform + Compose Multiplatform) combining pluggable wearable integrations, clear daily synthesis, and Bring-Your-Own-Key (BYOK) AI coaching.
 
 ## Current Project Layout
 
-- `:app` — Jetpack Compose Android shell (`io.github.jameslac.healthiswealth`), currently displaying build and update metadata (`HelloWorldScreen`).
-- `:core:domain` — Pure Kotlin domain module (`AppBuildInfo`) with zero Android framework dependencies.
+- `:composeApp` — Shared Compose Multiplatform UI (`commonMain`), Android entrypoint (`androidMain`, `io.github.jameslac.healthiswealth`), and iOS `ComposeUIViewController` (`iosMain`), currently displaying build and update metadata (`App`).
+- `:core:domain` — Pure KMP domain module (`AppBuildInfo` in `commonMain`) targeting JVM/Android and iOS (`iosArm64`, `iosSimulatorArm64`) with zero UI or OS framework dependencies.
 
-See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full system architecture and planned integration/feature modules, and [`AGENTS.md`](AGENTS.md) for contributor and security rules.
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full KMP architecture and planned integration/feature modules, and [`AGENTS.md`](AGENTS.md) for contributor and security rules.
 
 ## Local Development
 
 ### Prerequisites
 - **JDK 17**
-- **Gradle 8.13** (or Android Studio with Android SDK Platform 36 / Build Tools `36.0.0`)
-- Optional: [`android` CLI](https://developer.android.com/studio/command-line) for device/emulator management
+- **Android Studio / Android SDK Platform 36** (Build Tools `36.0.0`)
+- **Xcode** (macOS only, for compiling iOS Kotlin targets)
+- Gradle `8.13` is managed automatically via the committed `./gradlew` wrapper.
 
 ### Build & Verify Locally
 
 ```bash
-# Run pure Kotlin and Android unit tests
-gradle :core:domain:test :app:testDebugUnitTest
+# Run pure-Kotlin domain tests and Android unit tests
+./gradlew :core:domain:jvmTest :composeApp:testDebugUnitTest
 
 # Run Android Lint checks
-gradle :app:lintDebug
+./gradlew :composeApp:lintDebug
 
 # Build debug APK (installs side-by-side with release via .debug suffix)
-gradle :app:assembleDebug
+./gradlew :composeApp:assembleDebug
 
 # Verify release build with R8 minification & resource shrinking
-gradle :app:assembleRelease
+./gradlew :composeApp:assembleRelease
+
+# macOS only: compile & test iOS Kotlin targets
+./gradlew :core:domain:iosSimulatorArm64Test \
+  :composeApp:compileKotlinIosArm64 \
+  :composeApp:compileKotlinIosSimulatorArm64 \
+  :composeApp:linkDebugFrameworkIosSimulatorArm64
 ```
 
 ## CI Checks & Phone Updates
 
-- **PR Checks**: [`.github/workflows/android-ci.yml`](.github/workflows/android-ci.yml) runs unit tests, Android Lint, debug APK assembly, and unsigned release R8 verification on every pull request targeting `main`.
-- **Phone Installation & Updates**: [`.github/workflows/release.yml`](.github/workflows/release.yml) builds signed release APKs and AABs on `vX.Y.Z` tags or manual dispatch. See [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) for setup instructions and distribution options (GitHub Releases + Obtainium vs. Google Play Internal Testing vs. Firebase App Distribution).
+- **PR Checks**:
+  - [`.github/workflows/android-ci.yml`](.github/workflows/android-ci.yml) runs Android unit tests, Android Lint, debug/release APK builds, and macOS iOS Kotlin target compilation/tests.
+  - [`.github/workflows/kotlin-quality.yml`](.github/workflows/kotlin-quality.yml) runs `ktlint` and `detekt`.
+  - [`.github/workflows/repo-checks.yml`](.github/workflows/repo-checks.yml) runs Gitleaks, sensitive-file checks, `actionlint`, and `shellcheck`.
+- **Phone Installation & Updates**: [`.github/workflows/release.yml`](.github/workflows/release.yml) builds signed release APKs and AABs on `vX.Y.Z` tags or manual dispatch. See [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) for setup instructions and GitHub Releases + Obtainium setup.

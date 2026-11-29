@@ -165,7 +165,7 @@ To deliver Google Health-style conversational interactions while keeping data pr
 ## 6. Build, Signing & Distribution Strategy (Android & iOS)
 
 Because this is a private-first project shared among technical friends rather than a public store release:
-- **Android**: Signed `.apk` builds published to GitHub Releases (`.github/workflows/release.yml`) and installed/updated via **Obtainium** (`$0`). See [`docs/DISTRIBUTION.md`](DISTRIBUTION.md) for signing setup, in-place update invariants, and the 2026–2027 Android Developer Verification guidance.
+- **Android**: Signed `.apk` builds published to GitHub Releases (`.github/workflows/release.yml`) and updated in place directly from the app's built-in **Check for Updates** card (`GitHubReleaseAppUpdater` + `FileProvider`) for `$0`. See [`docs/DISTRIBUTION.md`](DISTRIBUTION.md) for signing setup, in-place update invariants, and the 2026–2027 Android Developer Verification guidance.
 - **iOS**:
   - **Per-Developer Bundle IDs**: HealthKit requires an explicit Bundle ID. Local signing settings and developer-specific Bundle IDs belong in a gitignored `Local.xcconfig` so multiple contributors can build with their own Apple IDs without conflicts.
   - **Free Local Testing (Personal Team)**: Standard foreground HealthKit reads and Polar/Garmin HTTPS APIs work on physical iPhones via Xcode (`xcodebuild` + `xcrun devicectl`). Free profiles expire every 7 days and can be auto-refreshed over local Wi-Fi via a macOS `launchd` LaunchAgent when on the same network. *(HealthKit Background Delivery and TestFlight require a paid Apple Developer Program membership.)*

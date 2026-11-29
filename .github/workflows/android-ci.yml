@@ -1,0 +1,104 @@
+name: Build & Test (Android & iOS KMP)
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android Build, Test & Lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Validate Gradle Wrapper
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: Install Android SDK Platform 36
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          set +o pipefail
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run unit tests
+        run: ./gradlew :core:domain:jvmTest :composeApp:testDebugUnitTest --stacktrace
+
+      - name: Run Android Lint
+        run: ./gradlew :composeApp:lintDebug --stacktrace
+
+      - name: Build Debug APK
+        run: ./gradlew :composeApp:assembleDebug --stacktrace
+
+      - name: Build Release APK (unsigned R8 check)
+        run: ./gradlew :composeApp:assembleRelease --stacktrace
+
+      - name: Upload Debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: health-is-wealth-debug-apk
+          path: composeApp/build/outputs/apk/debug/composeApp-debug.apk
+          retention-days: 7
+
+      - name: Upload Android Lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-lint-report
+          path: composeApp/build/reports/lint-results-debug.html
+          if-no-files-found: ignore
+          retention-days: 7
+
+  ios-kotlin:
+    name: iOS Kotlin Targets (Compile & Test)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Validate Gradle Wrapper
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Compile and test iOS Kotlin targets
+        run: |
+          ./gradlew \
+            :core:domain:iosSimulatorArm64Test \
+            :composeApp:compileKotlinIosArm64 \
+            :composeApp:compileKotlinIosSimulatorArm64 \
+            :composeApp:linkDebugFrameworkIosSimulatorArm64 \
+            --stacktrace

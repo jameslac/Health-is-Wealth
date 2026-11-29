@@ -1,0 +1,49 @@
+# Gradle & build artifacts
+.gradle/
+build/
+*/build/
+*/*/build/
+captures/
+.cxx/
+.externalNativeBuild/
+
+# Xcode & iOS build artifacts
+DerivedData/
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+
+# Local environment & IDE
+local.properties
+Local.xcconfig
+.idea/
+*.iml
+.DS_Store
+*.hprof
+
+# Signing credentials & secrets (Public Repo Hygiene)
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+*.p8
+*.mobileprovision
+keystore.properties
+*.secrets.properties
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+google-services.json
+GoogleService-Info.plist
+service-account*.json
+play-service-account*.json
+
+# Personal health exports
+*.fit
+*.FIT
+*.tcx
+*.gpx
+*.csv

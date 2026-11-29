@@ -6,12 +6,7 @@ package io.github.jameslac.healthiswealth.core.domain
  * Kept in `:core:domain` (`commonMain`) without UI or OS framework dependencies so version
  * formatting and update-verification rules stay shared across Android and iOS.
  */
-data class AppBuildInfo(
-    val appName: String,
-    val versionName: String,
-    val versionCode: Int,
-    val buildType: String
-) {
+data class AppBuildInfo(val appName: String, val versionName: String, val versionCode: Int, val buildType: String) {
     val formattedVersion: String
         get() = "v$versionName (build $versionCode)"
 

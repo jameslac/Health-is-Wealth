@@ -42,10 +42,7 @@ private val healthDarkColorScheme = darkColorScheme(
 )
 
 @Composable
-fun HealthIsWealthTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    content: @Composable () -> Unit
-) {
+fun HealthIsWealthTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val colorScheme = if (darkTheme) healthDarkColorScheme else healthLightColorScheme
 
     MaterialTheme(

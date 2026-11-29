@@ -34,11 +34,7 @@ private const val METADATA_CARD_ALPHA = 0.55f
  * and in-place updates across Android and iOS.
  */
 @Composable
-fun App(
-    buildInfo: AppBuildInfo,
-    applicationId: String,
-    modifier: Modifier = Modifier
-) {
+fun App(buildInfo: AppBuildInfo, applicationId: String, modifier: Modifier = Modifier) {
     HealthIsWealthTheme {
         Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
             Column(
@@ -133,10 +129,7 @@ fun App(
 }
 
 @Composable
-private fun BuildMetadataRow(
-    label: String,
-    value: String
-) {
+private fun BuildMetadataRow(label: String, value: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,

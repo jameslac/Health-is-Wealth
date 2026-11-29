@@ -18,6 +18,7 @@ style:
     ignoreAnnotated:
       - Composable
     excludes:
+      - '**/*.kts'
       - '**/commonTest/**'
       - '**/androidUnitTest/**'
       - '**/iosTest/**'

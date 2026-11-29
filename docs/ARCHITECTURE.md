@@ -192,7 +192,7 @@ Because this is a private-first project shared among technical friends rather th
 - **Build**: `xcodebuild build` of the `iosApp` project for the iOS Simulator with code signing disabled. The workflow copies a `Local.xcconfig.example` (if present) to the gitignored `Local.xcconfig`, so per-developer Bundle IDs never need to be committed. The Xcode build phase invokes Gradle to build the KMP framework.
 - **Shared Kotlin**: `commonMain`/`iosMain` Kotlin is covered by `kotlin-quality.yml` (ktlint, detekt). A Gradle compile check of the iOS targets (e.g. `compileKotlinIosSimulatorArm64`) should be added alongside the first `iosMain` code.
 - The sensitive-file guard blocks `Local.xcconfig`, `*.p8`, `*.mobileprovision`, and `GoogleService-Info.plist`.
-- `.github/dependabot.yml` currently updates GitHub Actions only; add the `gradle` and `swift` ecosystems when those projects land on `main`.
+- `.github/dependabot.yml` updates GitHub Actions, Gradle (KMP build) and Swift Package Manager (`iosApp`) dependencies weekly, grouped. The Gradle and Swift entries report errors until those projects exist on `main`.
 
 #### Branch Protection
 No checks are configured as required on `main`; all checks are advisory and merges remain a manual decision.

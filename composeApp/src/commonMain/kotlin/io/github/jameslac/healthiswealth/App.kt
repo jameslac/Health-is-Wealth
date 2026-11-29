@@ -266,8 +266,7 @@ private fun AppUpdateActions(
     }
 }
 
-private fun updateStatusMessage(state: AppUpdateUiState): String =
-    when (state) {
+private fun updateStatusMessage(state: AppUpdateUiState): String = when (state) {
         AppUpdateUiState.Idle ->
             "Check GitHub Releases directly to download and install newer signed builds."
         AppUpdateUiState.Checking ->

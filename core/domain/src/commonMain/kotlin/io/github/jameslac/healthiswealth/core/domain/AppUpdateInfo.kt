@@ -28,8 +28,7 @@ object ReleaseVersionParser {
     private const val MAX_MINOR_OR_PATCH = 99
     private val SEMVER_REGEX = Regex("""^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$""")
 
-    fun normalizeVersionName(tagOrVersion: String): String =
-        tagOrVersion.trim().removePrefix("v").removePrefix("V")
+    fun normalizeVersionName(tagOrVersion: String): String = tagOrVersion.trim().removePrefix("v").removePrefix("V")
 
     fun parseSemVerToVersionCode(tagOrVersion: String): Int? {
         val normalized = normalizeVersionName(tagOrVersion)
@@ -38,17 +37,18 @@ object ReleaseVersionParser {
         val major = majorText.toIntOrNull()
         val minor = minorText.toIntOrNull()
         val patch = patchText.toIntOrNull()
-        return if (
-            major != null &&
-            minor != null &&
-            patch != null &&
-            minor <= MAX_MINOR_OR_PATCH &&
-            patch <= MAX_MINOR_OR_PATCH
-        ) {
-            (major * MAJOR_MULTIPLIER + minor * MINOR_MULTIPLIER + patch).takeIf { it >= 1 }
+        val parsed = if (major != null && minor != null && patch != null) {
+            Triple(major, minor, patch)
         } else {
             null
         }
+        return parsed
+            ?.takeIf { (_, minorVal, patchVal) ->
+                minorVal <= MAX_MINOR_OR_PATCH && patchVal <= MAX_MINOR_OR_PATCH
+            }
+            ?.let { (majorVal, minorVal, patchVal) ->
+                (majorVal * MAJOR_MULTIPLIER + minorVal * MINOR_MULTIPLIER + patchVal).takeIf { it >= 1 }
+            }
     }
 
     fun isNewerRelease(currentVersionCode: Int, candidateVersionCode: Int): Boolean =
@@ -75,14 +75,18 @@ object ReleaseVersionParser {
         owner: String,
         repo: String
     ): ReleaseCandidate? {
-        val versionCode = parseSemVerToVersionCode(tagName) ?: return null
-        val apkAsset = selectTrustedApkAsset(assets, owner, repo) ?: return null
-        return ReleaseCandidate(
-            tagName = tagName.trim(),
-            versionName = normalizeVersionName(tagName),
-            versionCode = versionCode,
-            apkDownloadUrl = apkAsset.downloadUrl,
-            releasePageUrl = releasePageUrl
-        )
+        val versionCode = parseSemVerToVersionCode(tagName)
+        val apkAsset = selectTrustedApkAsset(assets, owner, repo)
+        return if (versionCode != null && apkAsset != null) {
+            ReleaseCandidate(
+                tagName = tagName.trim(),
+                versionName = normalizeVersionName(tagName),
+                versionCode = versionCode,
+                apkDownloadUrl = apkAsset.downloadUrl,
+                releasePageUrl = releasePageUrl
+            )
+        } else {
+            null
+        }
     }
 }

@@ -26,35 +26,33 @@ import org.json.JSONObject
 class GitHubReleaseAppUpdater(private val context: Context) : AppUpdater {
     override val isSupported: Boolean = true
 
-    override suspend fun checkForUpdate(currentVersionCode: Int): UpdateCheckResult =
-        withContext(Dispatchers.IO) {
-            try {
-                val connection = (URL(LATEST_RELEASE_API).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = CONNECT_TIMEOUT_MS
-                    readTimeout = READ_TIMEOUT_MS
-                    setRequestProperty("Accept", "application/vnd.github+json")
-                    setRequestProperty("User-Agent", USER_AGENT)
-                }
-                try {
-                    handleLatestReleaseResponse(connection, currentVersionCode)
-                } finally {
-                    connection.disconnect()
-                }
-            } catch (e: IOException) {
-                UpdateCheckResult.Error("Network error checking updates: ${e.message ?: "unknown"}")
-            } catch (e: JSONException) {
-                UpdateCheckResult.Error("Unexpected GitHub response: ${e.message ?: "invalid JSON"}")
+    override suspend fun checkForUpdate(currentVersionCode: Int): UpdateCheckResult = withContext(Dispatchers.IO) {
+        try {
+            val connection = (URL(LATEST_RELEASE_API).openConnection() as HttpURLConnection).apply {
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
+                setRequestProperty("Accept", "application/vnd.github+json")
+                setRequestProperty("User-Agent", USER_AGENT)
             }
+            try {
+                handleLatestReleaseResponse(connection, currentVersionCode)
+            } finally {
+                connection.disconnect()
+            }
+        } catch (e: IOException) {
+            UpdateCheckResult.Error("Network error checking updates: ${e.message ?: "unknown"}")
+        } catch (e: JSONException) {
+            UpdateCheckResult.Error("Unexpected GitHub response: ${e.message ?: "invalid JSON"}")
         }
+    }
 
-    override suspend fun downloadAndInstall(release: ReleaseCandidate): AppUpdateUiState =
-        when {
-            !ReleaseVersionParser.isTrustedApkDownloadUrl(release.apkDownloadUrl, REPO_OWNER, REPO_NAME) ->
-                AppUpdateUiState.Error("Blocked untrusted APK download URL.")
-            !context.packageManager.canRequestPackageInstalls() ->
-                AppUpdateUiState.PermissionRequired
-            else -> fetchAndPromptInstall(release.apkDownloadUrl)
-        }
+    override suspend fun downloadAndInstall(release: ReleaseCandidate): AppUpdateUiState = when {
+        !ReleaseVersionParser.isTrustedApkDownloadUrl(release.apkDownloadUrl, REPO_OWNER, REPO_NAME) ->
+            AppUpdateUiState.Error("Blocked untrusted APK download URL.")
+        !context.packageManager.canRequestPackageInstalls() ->
+            AppUpdateUiState.PermissionRequired
+        else -> fetchAndPromptInstall(release.apkDownloadUrl)
+    }
 
     override fun openInstallPermissionSettings() {
         val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
@@ -80,30 +78,26 @@ class GitHubReleaseAppUpdater(private val context: Context) : AppUpdater {
         }
     }
 
-    private fun launchApkInstaller(apkFile: File): AppUpdateUiState =
-        try {
-            val apkUri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                apkFile
-            )
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(apkUri, APK_MIME_TYPE)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-            AppUpdateUiState.InstallPrompted
-        } catch (e: ActivityNotFoundException) {
-            AppUpdateUiState.Error("No Android package installer available: ${e.message ?: "not found"}")
-        } catch (e: SecurityException) {
-            AppUpdateUiState.Error("Installer permission denied: ${e.message ?: "security error"}")
+    private fun launchApkInstaller(apkFile: File): AppUpdateUiState = try {
+        val apkUri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            apkFile
+        )
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(apkUri, APK_MIME_TYPE)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
+        context.startActivity(intent)
+        AppUpdateUiState.InstallPrompted
+    } catch (e: ActivityNotFoundException) {
+        AppUpdateUiState.Error("No Android package installer available: ${e.message ?: "not found"}")
+    } catch (e: SecurityException) {
+        AppUpdateUiState.Error("Installer permission denied: ${e.message ?: "security error"}")
+    }
 
-    private fun handleLatestReleaseResponse(
-        connection: HttpURLConnection,
-        currentVersionCode: Int
-    ): UpdateCheckResult =
+    private fun handleLatestReleaseResponse(connection: HttpURLConnection, currentVersionCode: Int): UpdateCheckResult =
         when (val code = connection.responseCode) {
             HTTP_NOT_FOUND -> UpdateCheckResult.Error("No releases published yet on GitHub.")
             HTTP_OK -> {
@@ -153,23 +147,27 @@ class GitHubReleaseAppUpdater(private val context: Context) : AppUpdater {
         val connection = openHttpsFollowingRedirects(initialUrl) ?: return false
         return try {
             if (connection.responseCode == HTTP_OK) {
-                destination.parentFile?.mkdirs()
-                val tempFile = File(destination.parentFile, "${destination.name}.tmp")
-                connection.inputStream.use { input ->
-                    tempFile.outputStream().use { output ->
-                        input.copyTo(output, COPY_BUFFER_BYTES)
-                    }
-                }
-                if (destination.exists()) {
-                    destination.delete()
-                }
-                tempFile.renameTo(destination)
+                copyStreamToDestination(connection, destination)
             } else {
                 false
             }
         } finally {
             connection.disconnect()
         }
+    }
+
+    private fun copyStreamToDestination(connection: HttpURLConnection, destination: File): Boolean {
+        destination.parentFile?.mkdirs()
+        val tempFile = File(destination.parentFile, "${destination.name}.tmp")
+        connection.inputStream.use { input ->
+            tempFile.outputStream().use { output ->
+                input.copyTo(output, COPY_BUFFER_BYTES)
+            }
+        }
+        if (destination.exists()) {
+            destination.delete()
+        }
+        return tempFile.renameTo(destination)
     }
 
     private fun openHttpsFollowingRedirects(initialUrl: String): HttpURLConnection? {

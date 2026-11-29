@@ -37,6 +37,9 @@ This document defines the architectural principles, codebase structure, and coll
    - Never commit directly to `main`. Whenever starting any work (code, docs, or config), create a new descriptive branch off of the latest `main`, commit your changes there, and open a Pull Request for review.
 8. **Keep PR Descriptions Realigned with Latest Logic**:
    - Whenever you update logic or push new commits to an open PR branch, always realign the PR description (`gh pr edit --body ...`) so it reflects the **current cumulative changes** on the branch rather than leaving stale first-pass notes or superseded assumptions.
+9. **Evaluate CI Checks on Every Architecture Change**:
+   - Whenever introducing or changing an architectural boundary, module, data store/schema, wearable integration contract, build/release pipeline, or security/privacy constraint, explicitly evaluate whether a new GitHub Actions check or automated validator (e.g., linter rule, static analysis check, Konsist architecture test, Room schema/migration check, dependency boundary check, or repo hygiene guard) should be added or updated.
+   - Either implement the check alongside the change and update [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), or explicitly note in the PR summary why no new CI check is needed.
 
 ---
 

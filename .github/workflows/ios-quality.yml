@@ -1,0 +1,78 @@
+name: iOS Code Quality
+
+# Runs only when files under iosApp/ change, so it is inert until the iOS wrapper exists.
+# iosApp/ is the thin Xcode project that hosts the Kotlin Multiplatform framework built
+# from composeApp (the Xcode build phase calls Gradle). Not a required check.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "iosApp/**"
+      - ".swiftlint.yml"
+      - ".github/workflows/ios-quality.yml"
+  push:
+    branches: [main]
+    paths:
+      - "iosApp/**"
+      - ".swiftlint.yml"
+      - ".github/workflows/ios-quality.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  swiftlint:
+    name: Swift Lint (SwiftLint)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Run SwiftLint
+        run: |
+          if ! command -v swiftlint >/dev/null 2>&1; then
+            brew install swiftlint
+          fi
+          swiftlint lint --strict --reporter github-actions-logging iosApp
+
+  build:
+    name: iOS Build (Simulator, unsigned)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Provide placeholder Local.xcconfig
+        run: |
+          # Local.xcconfig is gitignored (per-developer Bundle ID / team). CI uses the example.
+          find iosApp -name 'Local.xcconfig.example' | while read -r example; do
+            cp "$example" "$(dirname "$example")/Local.xcconfig"
+          done
+
+      - name: Build iosApp
+        run: |
+          set -euo pipefail
+          PROJECT=$(find iosApp -maxdepth 2 -name '*.xcodeproj' | head -n 1)
+          if [ -z "$PROJECT" ]; then
+            echo "No .xcodeproj found under iosApp/; nothing to build."
+            exit 0
+          fi
+          SCHEME=$(xcodebuild -project "$PROJECT" -list -json | python3 -c "import json,sys; print(json.load(sys.stdin)['project']['schemes'][0])")
+          xcodebuild -project "$PROJECT" -scheme "$SCHEME" \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build

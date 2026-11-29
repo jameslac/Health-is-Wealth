@@ -165,3 +165,44 @@ Because this is a private-first project shared among technical friends rather th
 - **iOS**:
   - **Per-Developer Bundle IDs**: HealthKit requires an explicit Bundle ID. Local signing settings and developer-specific Bundle IDs belong in a gitignored `Local.xcconfig` so multiple contributors can build with their own Apple IDs without conflicts.
   - **Free Local Testing (Personal Team)**: Standard foreground HealthKit reads and Polar/Garmin HTTPS APIs work on physical iPhones via Xcode (`xcodebuild` + `xcrun devicectl`). Free profiles expire every 7 days and can be auto-refreshed over local Wi-Fi via a macOS `launchd` LaunchAgent when on the same network. *(HealthKit Background Delivery and TestFlight require a paid Apple Developer Program membership.)*
+
+---
+
+## 7. CI Quality Gates, Linters & Validators
+
+**Health-is-Wealth** enforces code quality, architectural boundaries, and public-repo privacy hygiene through automated GitHub Actions checks that scale with the codebase.
+
+### Active Repo-Level Checks (`.github/workflows/repo-checks.yml` & `.editorconfig`)
+- **Secret Scanning (`gitleaks/gitleaks-action@v3`)**: Scans commit history and pull requests to prevent accidental leaks of API keys, OAuth tokens, or private keys.
+- **Sensitive & Personal-Data File Guard (`.github/scripts/check-sensitive-files.sh`)**: Blocks tracked keystores/keys (`*.keystore`, `*.jks`, `*.p12`, `*.pfx`, `*.pem`, `*.key`, `keystore.properties`), local/credential configs (`local.properties`, `Local.xcconfig`, `google-services.json`, `service-account*.json`, `.env*` except `.env.example`/`.env.sample`/`.env.template`), and raw `*.fit`/`*.gpx`/`*.tcx`/`*.csv` exports outside synthetic `src/test/`, `src/androidTest/`, or `fixtures/` directories.
+- **Workflow & Script Linting (`rhysd/actionlint:1.7.12` + `shellcheck`)**: Validates GitHub Actions YAML syntax, expressions, runner labels, and helper shell scripts.
+- **Shared Formatting Baseline (`.editorconfig`)**: Establishes consistent line endings, indentation, Kotlin line length (`120`), `ktlint_code_style = android_studio`, and Compose PascalCase function naming (`ktlint_function_naming_ignore_when_annotated_with = Composable`).
+
+### Planned Android & Kotlin Checks (Phased with Architecture)
+
+#### Phase 1 — Kotlin Quality (`.github/workflows/kotlin-quality.yml`, active) & Android Build (`android-ci.yml`)
+- **Kotlin Formatting (ktlint)**: Standalone ktlint CLI (pinned) reading `.editorconfig`. Kept separate from Gradle on purpose: it needs no plugin wiring, so it never conflicts with the app build setup and runs identically on any machine. Spotless can be layered on later purely for a local `spotlessApply` convenience.
+- **Static Analysis (detekt)**: Standalone detekt CLI (pinned) over the whole repo, optionally customized via `config/detekt/detekt.yml`. Planned follow-up: add the `io.nlopez.compose.rules` ruleset for Compose best practices (`ViewModelForwarding`, `RememberMissing`, `MutableStateAutoboxing`, Modifier ordering).
+- **Path-filtered**: Both jobs only run when `*.kt`/`*.kts`, `.editorconfig`, or detekt config change.
+- **Android Lint, Build & Unit Tests**: Owned by `android-ci.yml` from the app setup work (`lintDebug`, `testDebugUnitTest`, `assembleDebug`/`assembleRelease`).
+
+#### iOS (`.github/workflows/ios-quality.yml`, active but inert until `iosApp/` exists)
+- Triggers only on changes under `iosApp/` (the thin Xcode wrapper hosting the compiled KMP framework from `composeApp`).
+- **SwiftLint** (`--strict`, optional `.swiftlint.yml` at repo root) on the small amount of Swift in `iosApp/`.
+- **Build**: `xcodebuild build` of the `iosApp` project for the iOS Simulator with code signing disabled. The workflow copies a `Local.xcconfig.example` (if present) to the gitignored `Local.xcconfig`, so per-developer Bundle IDs never need to be committed. The Xcode build phase invokes Gradle to build the KMP framework.
+- **Shared Kotlin**: `commonMain`/`iosMain` Kotlin is covered by `kotlin-quality.yml` (ktlint, detekt). A Gradle compile check of the iOS targets (e.g. `compileKotlinIosSimulatorArm64`) should be added alongside the first `iosMain` code.
+- The sensitive-file guard blocks `Local.xcconfig`, `*.p8`, `*.mobileprovision`, and `GoogleService-Info.plist`.
+- `.github/dependabot.yml` updates GitHub Actions, Gradle (KMP build) and Swift Package Manager (`iosApp`) dependencies weekly, grouped. The Gradle and Swift entries report errors until those projects exist on `main`.
+
+#### Branch Protection
+No checks are configured as required on `main`; all checks are advisory and merges remain a manual decision.
+
+#### Phase 2 — Activated as Specific Modules & Systems Land
+- **Architecture Boundary Tests (`Konsist`)**: JUnit tests enforcing `AGENTS.md` structural rules — `commonMain` source sets (e.g. `:core:domain`) stay free of `android.*`/`androidx.*`/`platform.*` imports, with platform APIs only behind `expect`/`actual` in `androidMain`/`iosMain`, `:integrations:*` modules stay decoupled from each other and from `:feature:*`, every integration implements `HealthConnection`, secrets only go through the `core:security` secure-storage wrapper, and raw `android.util.Log` calls cannot leak sensitive health/token payloads.
+- **Room Schema & Migration Validator** (when `:core:database` lands): `exportSchema = true` tracked schema JSON snapshots plus `MigrationTestHelper` tests to prevent destructive migrations of local user health history.
+- **Dependency & Supply-Chain Checks**: Grouped Dependabot updates and dependency boundary/vulnerability checks (`dependency-guard` / GitHub dependency submission).
+- **Release Hardening Checks** (when release builds land): R8/ProGuard verification (`assembleRelease`), manifest security assertions (`allowBackup="false"`, cleartext traffic disabled), and APK size tracking.
+- **Compose UI Snapshot Tests** (optional, as `:core:designsystem` matures): JVM-based screenshot regression tests (Paparazzi or Roborazzi) without emulator overhead.
+
+### Architecture-to-CI Governance
+Per [`AGENTS.md`](../AGENTS.md) (Rule 9), whenever an architectural boundary, module, schema, integration contract, build/release pipeline, or security/privacy constraint is introduced or changed, contributors and agents must evaluate whether a corresponding GitHub Actions check or automated validator should be added or updated.

@@ -5,6 +5,7 @@ A local-first, privacy-centric mobile health and performance app (**Android & iO
 ## Current Project Layout
 
 - `:composeApp` — Shared Compose Multiplatform UI (`commonMain`), Android entrypoint (`androidMain`, `io.github.jameslac.healthiswealth`), and iOS `ComposeUIViewController` (`iosMain`), currently displaying build and update metadata (`App`).
+- `iosApp/` — Thin SwiftUI/Xcode host app embedding the compiled `ComposeApp` framework for iPhone & iOS Simulator.
 - `:core:domain` — Pure KMP domain module (`AppBuildInfo` in `commonMain`) targeting JVM/Android and iOS (`iosArm64`, `iosSimulatorArm64`) with zero UI or OS framework dependencies.
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full KMP architecture and planned integration/feature modules, and [`AGENTS.md`](AGENTS.md) for contributor and security rules.
@@ -37,12 +38,18 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full KMP architecture
   :composeApp:compileKotlinIosArm64 \
   :composeApp:compileKotlinIosSimulatorArm64 \
   :composeApp:linkDebugFrameworkIosSimulatorArm64
+# macOS only: build the iOS Simulator app via Xcode (invokes Gradle for ComposeApp)
+cp iosApp/Configuration/Local.xcconfig.example iosApp/Configuration/Local.xcconfig
+xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
+  -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
 
 ## CI Checks & Phone Updates
 
 - **PR Checks**:
   - [`.github/workflows/android-ci.yml`](.github/workflows/android-ci.yml) runs Android unit tests, Android Lint, debug/release APK builds, and macOS iOS Kotlin target compilation/tests.
+  - [`.github/workflows/ios-quality.yml`](.github/workflows/ios-quality.yml) runs SwiftLint and unsigned iOS Simulator `xcodebuild` when `iosApp/` changes.
   - [`.github/workflows/kotlin-quality.yml`](.github/workflows/kotlin-quality.yml) runs `ktlint` and `detekt`.
   - [`.github/workflows/repo-checks.yml`](.github/workflows/repo-checks.yml) runs Gitleaks, sensitive-file checks, `actionlint`, and `shellcheck`.
-- **Phone Installation & Updates**: [`.github/workflows/release.yml`](.github/workflows/release.yml) builds signed release APKs and AABs on `vX.Y.Z` tags or manual dispatch, and the Android app includes a built-in **Check for Updates** button backed by GitHub Releases. See [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) for setup instructions.
+- **Android Installation & Updates**: [`.github/workflows/release.yml`](.github/workflows/release.yml) builds signed release APKs and AABs on `vX.Y.Z` tags or manual dispatch, and the Android app includes a built-in **Check for Updates** button backed by GitHub Releases. See [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) for setup instructions.
+- **iOS Installation & Updates**: See [`docs/IOS_SETUP.md`](docs/IOS_SETUP.md) for `$0` Personal Team iPhone installation and Wi-Fi update instructions.

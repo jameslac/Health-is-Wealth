@@ -1,0 +1,9 @@
+// Copy this file to Local.xcconfig (gitignored) and set your own Bundle ID and Team ID
+// when installing onto a physical iPhone with a free Personal Team Apple ID.
+//
+// Example:
+// BUNDLE_ID = com.yourname.healthiswealth
+// DEVELOPMENT_TEAM = ABC123XYZ8
+
+BUNDLE_ID = io.github.jameslac.healthiswealth.dev
+DEVELOPMENT_TEAM =

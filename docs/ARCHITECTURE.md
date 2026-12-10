@@ -57,28 +57,32 @@ The project is organized into decoupled **Kotlin Multiplatform** modules (`commo
 
 ```text
 Health-is-Wealth/
-├── composeApp/                   # Shared Compose Multiplatform entrypoint, navigation, DI wiring
-│   ├── src/commonMain/           # Shared App composable & navigation graph
-│   ├── src/androidMain/          # Android Activity & platform bindings
-│   └── src/iosMain/              # iOS ComposeUIViewController entrypoint
-├── iosApp/                       # Thin Xcode project hosting the compiled KMP XCFramework
+├── composeApp/                   # [Initialized] Shared Compose Multiplatform entrypoint, navigation, DI wiring
+│   ├── src/commonMain/           # Shared App composable & Material 3 theme
+│   ├── src/androidMain/          # Android Activity, manifest, resources & platform bindings
+│   └── src/iosMain/              # iOS mainViewController() ComposeUIViewController entrypoint
+├── iosApp/                       # [Planned] Thin Xcode project hosting the compiled KMP framework
 ├── core/
-│   ├── domain/                   # commonMain: Canonical models, HealthConnection interfaces, scoring logic
-│   ├── database/                 # Room KMP / SQLDelight local SQLite entities, DAOs, repositories
-│   ├── security/                 # expect/actual secure storage (Android Keystore / iOS Keychain)
-│   └── designsystem/             # Shared Compose Multiplatform theme, typography, rings, charts, cards
-├── integrations/
+│   ├── domain/                   # [Initialized] commonMain: Canonical models, build metadata, HealthConnection interfaces, scoring logic
+│   ├── database/                 # [Planned] Room KMP / SQLDelight local SQLite entities, DAOs, repositories
+│   ├── security/                 # [Planned] expect/actual secure storage (Android Keystore / iOS Keychain)
+│   └── designsystem/             # [Planned] Shared Compose Multiplatform theme, typography, rings, charts, cards
+├── integrations/                 # [Planned]
 │   ├── garmin/                   # Primary: Official Garmin Personal API (JSON + .FIT parser via Ktor)
 │   │                             # Secondary: Optional Unofficial Garmin Connect adapter
 │   ├── polar/                    # Official Polar AccessLink API (OAuth2: HR, sleep, Nightly Recharge, workouts)
 │   ├── apple-health/             # iosMain: On-device Apple HealthKit bridge
 │   ├── fitbit/                   # Fitbit Web API integration (for Fitbit users)
 │   └── health-connect/           # androidMain: On-device Android Health Connect integration
-└── feature/
+└── feature/                      # [Planned]
     ├── dashboard/                # Daily overview, customizable metric pillars, trend charts
     ├── ai-coach/                 # Google Health-inspired conversational insights & daily briefings
     └── connections/              # UI for managing wearable connections, API keys, and sync status
 ```
+
+### Build Toolchain
+
+- **Build Stack**: Gradle `8.13` (Kotlin DSL, committed wrapper `./gradlew`, Version Catalog in `gradle/libs.versions.toml`), AGP `8.13.0`, Kotlin `2.2.10`, Compose Multiplatform `1.9.3`, Android `minSdk = 26` / `compileSdk = 36` / `targetSdk = 36`, iOS targets `iosArm64` + `iosSimulatorArm64` (static `ComposeApp` framework), JVM 17.
 
 ---
 
@@ -161,7 +165,7 @@ To deliver Google Health-style conversational interactions while keeping data pr
 ## 6. Build, Signing & Distribution Strategy (Android & iOS)
 
 Because this is a private-first project shared among technical friends rather than a public store release:
-- **Android**: Standard `.apk` builds (or GitHub Release artifacts) install directly with no signing expiration or developer fee.
+- **Android**: Signed `.apk` builds published to GitHub Releases (`.github/workflows/release.yml`) and updated in place directly from the app's built-in **Check for Updates** card (`GitHubReleaseAppUpdater` + `FileProvider`) for `$0`. See [`docs/DISTRIBUTION.md`](DISTRIBUTION.md) for signing setup, in-place update invariants, and the 2026–2027 Android Developer Verification guidance.
 - **iOS**:
   - **Per-Developer Bundle IDs**: HealthKit requires an explicit Bundle ID. Local signing settings and developer-specific Bundle IDs belong in a gitignored `Local.xcconfig` so multiple contributors can build with their own Apple IDs without conflicts.
   - **Free Local Testing (Personal Team)**: Standard foreground HealthKit reads and Polar/Garmin HTTPS APIs work on physical iPhones via Xcode (`xcodebuild` + `xcrun devicectl`). Free profiles expire every 7 days and can be auto-refreshed over local Wi-Fi via a macOS `launchd` LaunchAgent when on the same network. *(HealthKit Background Delivery and TestFlight require a paid Apple Developer Program membership.)*
@@ -178,21 +182,21 @@ Because this is a private-first project shared among technical friends rather th
 - **Workflow & Script Linting (`rhysd/actionlint:1.7.12` + `shellcheck`)**: Validates GitHub Actions YAML syntax, expressions, runner labels, and helper shell scripts.
 - **Shared Formatting Baseline (`.editorconfig`)**: Establishes consistent line endings, indentation, Kotlin line length (`120`), `ktlint_code_style = android_studio`, and Compose PascalCase function naming (`ktlint_function_naming_ignore_when_annotated_with = Composable`).
 
-### Planned Android & Kotlin Checks (Phased with Architecture)
+### Active Kotlin, Android & iOS Checks
 
-#### Phase 1 — Kotlin Quality (`.github/workflows/kotlin-quality.yml`, active) & Android Build (`android-ci.yml`)
-- **Kotlin Formatting (ktlint)**: Standalone ktlint CLI (pinned) reading `.editorconfig`. Kept separate from Gradle on purpose: it needs no plugin wiring, so it never conflicts with the app build setup and runs identically on any machine. Spotless can be layered on later purely for a local `spotlessApply` convenience.
-- **Static Analysis (detekt)**: Standalone detekt CLI (pinned) over the whole repo, optionally customized via `config/detekt/detekt.yml`. Planned follow-up: add the `io.nlopez.compose.rules` ruleset for Compose best practices (`ViewModelForwarding`, `RememberMissing`, `MutableStateAutoboxing`, Modifier ordering).
-- **Path-filtered**: Both jobs only run when `*.kt`/`*.kts`, `.editorconfig`, or detekt config change.
-- **Android Lint, Build & Unit Tests**: Owned by `android-ci.yml` from the app setup work (`lintDebug`, `testDebugUnitTest`, `assembleDebug`/`assembleRelease`).
+#### Phase 1 — Kotlin Quality (`.github/workflows/kotlin-quality.yml`), KMP Build (`.github/workflows/android-ci.yml`) & Release (`.github/workflows/release.yml`)
+- **Kotlin Formatting (ktlint)**: Standalone ktlint CLI (pinned) reading `.editorconfig`. Kept separate from Gradle on purpose: it needs no plugin wiring, so it never conflicts with the app build setup and runs identically on any machine.
+- **Static Analysis (detekt)**: Standalone detekt CLI (pinned) over the whole repo with Compose ruleset configuration in `config/detekt/detekt.yml`. Planned follow-up: add the `io.nlopez.compose.rules` ruleset for Compose best practices (`ViewModelForwarding`, `RememberMissing`, `MutableStateAutoboxing`, Modifier ordering).
+- **Android Build, Test & Lint (`.github/workflows/android-ci.yml`, `android` job)**: Runs `./gradlew :core:domain:jvmTest :composeApp:testDebugUnitTest :composeApp:lintDebug :composeApp:assembleDebug :composeApp:assembleRelease` with zero signing secrets.
+- **iOS Kotlin Targets (`.github/workflows/android-ci.yml`, `ios-kotlin` job on `macos-latest`)**: Runs `./gradlew :core:domain:iosSimulatorArm64Test :composeApp:compileKotlinIosArm64 :composeApp:compileKotlinIosSimulatorArm64 :composeApp:linkDebugFrameworkIosSimulatorArm64`.
+- **Signed Android Releases (`.github/workflows/release.yml`)**: Triggered on `vX.Y.Z` tags or manual `workflow_dispatch`, signs both APK (verified with `apksigner` and published to GitHub Releases for Obtainium) and AAB using repository secrets.
 
-#### iOS (`.github/workflows/ios-quality.yml`, active but inert until `iosApp/` exists)
+#### iOS Xcode Wrapper (`.github/workflows/ios-quality.yml`, active but inert until `iosApp/` exists)
 - Triggers only on changes under `iosApp/` (the thin Xcode wrapper hosting the compiled KMP framework from `composeApp`).
 - **SwiftLint** (`--strict`, optional `.swiftlint.yml` at repo root) on the small amount of Swift in `iosApp/`.
 - **Build**: `xcodebuild build` of the `iosApp` project for the iOS Simulator with code signing disabled. The workflow copies a `Local.xcconfig.example` (if present) to the gitignored `Local.xcconfig`, so per-developer Bundle IDs never need to be committed. The Xcode build phase invokes Gradle to build the KMP framework.
-- **Shared Kotlin**: `commonMain`/`iosMain` Kotlin is covered by `kotlin-quality.yml` (ktlint, detekt). A Gradle compile check of the iOS targets (e.g. `compileKotlinIosSimulatorArm64`) should be added alongside the first `iosMain` code.
 - The sensitive-file guard blocks `Local.xcconfig`, `*.p8`, `*.mobileprovision`, and `GoogleService-Info.plist`.
-- `.github/dependabot.yml` updates GitHub Actions, Gradle (KMP build) and Swift Package Manager (`iosApp`) dependencies weekly, grouped. The Gradle and Swift entries report errors until those projects exist on `main`.
+- `.github/dependabot.yml` updates GitHub Actions, Gradle (KMP build) and Swift Package Manager (`iosApp`) dependencies weekly, grouped.
 
 #### Branch Protection
 No checks are configured as required on `main`; all checks are advisory and merges remain a manual decision.
@@ -201,7 +205,7 @@ No checks are configured as required on `main`; all checks are advisory and merg
 - **Architecture Boundary Tests (`Konsist`)**: JUnit tests enforcing `AGENTS.md` structural rules — `commonMain` source sets (e.g. `:core:domain`) stay free of `android.*`/`androidx.*`/`platform.*` imports, with platform APIs only behind `expect`/`actual` in `androidMain`/`iosMain`, `:integrations:*` modules stay decoupled from each other and from `:feature:*`, every integration implements `HealthConnection`, secrets only go through the `core:security` secure-storage wrapper, and raw `android.util.Log` calls cannot leak sensitive health/token payloads.
 - **Room Schema & Migration Validator** (when `:core:database` lands): `exportSchema = true` tracked schema JSON snapshots plus `MigrationTestHelper` tests to prevent destructive migrations of local user health history.
 - **Dependency & Supply-Chain Checks**: Grouped Dependabot updates and dependency boundary/vulnerability checks (`dependency-guard` / GitHub dependency submission).
-- **Release Hardening Checks** (when release builds land): R8/ProGuard verification (`assembleRelease`), manifest security assertions (`allowBackup="false"`, cleartext traffic disabled), and APK size tracking.
+- **Release Hardening Checks**: Manifest security assertions (`allowBackup="false"`, cleartext traffic disabled) and APK size tracking alongside R8 verification (`assembleRelease`).
 - **Compose UI Snapshot Tests** (optional, as `:core:designsystem` matures): JVM-based screenshot regression tests (Paparazzi or Roborazzi) without emulator overhead.
 
 ### Architecture-to-CI Governance

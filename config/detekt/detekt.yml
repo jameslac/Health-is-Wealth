@@ -1,0 +1,31 @@
+complexity:
+  LongMethod:
+    ignoreAnnotated:
+      - Composable
+
+naming:
+  FunctionNaming:
+    active: true
+    ignoreAnnotated:
+      - Composable
+
+style:
+  MagicNumber:
+    active: true
+    ignorePropertyDeclaration: true
+    ignoreCompanionObjectPropertyDeclaration: true
+    ignoreNamedArgument: true
+    ignoreAnnotated:
+      - Composable
+    excludes:
+      - '**/*.kts'
+      - '**/commonTest/**'
+      - '**/androidUnitTest/**'
+      - '**/iosTest/**'
+      - '**/test/**'
+  MaxLineLength:
+    maxLineLength: 120
+  UnusedPrivateMember:
+    active: true
+    ignoreAnnotated:
+      - Preview

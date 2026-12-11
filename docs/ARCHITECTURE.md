@@ -61,7 +61,7 @@ Health-is-Wealth/
 │   ├── src/commonMain/           # Shared App composable & Material 3 theme
 │   ├── src/androidMain/          # Android Activity, manifest, resources & platform bindings
 │   └── src/iosMain/              # iOS mainViewController() ComposeUIViewController entrypoint
-├── iosApp/                       # [Planned] Thin Xcode project hosting the compiled KMP framework
+├── iosApp/                       # [Initialized] Thin Xcode project hosting the compiled KMP ComposeApp framework
 ├── core/
 │   ├── domain/                   # [Initialized] commonMain: Canonical models, build metadata, HealthConnection interfaces, scoring logic
 │   ├── database/                 # [Planned] Room KMP / SQLDelight local SQLite entities, DAOs, repositories
@@ -167,8 +167,8 @@ To deliver Google Health-style conversational interactions while keeping data pr
 Because this is a private-first project shared among technical friends rather than a public store release:
 - **Android**: Signed `.apk` builds published to GitHub Releases (`.github/workflows/release.yml`) and updated in place directly from the app's built-in **Check for Updates** card (`GitHubReleaseAppUpdater` + `FileProvider`) for `$0`. See [`docs/DISTRIBUTION.md`](DISTRIBUTION.md) for signing setup, in-place update invariants, and the 2026–2027 Android Developer Verification guidance.
 - **iOS**:
-  - **Per-Developer Bundle IDs**: HealthKit requires an explicit Bundle ID. Local signing settings and developer-specific Bundle IDs belong in a gitignored `Local.xcconfig` so multiple contributors can build with their own Apple IDs without conflicts.
-  - **Free Local Testing (Personal Team)**: Standard foreground HealthKit reads and Polar/Garmin HTTPS APIs work on physical iPhones via Xcode (`xcodebuild` + `xcrun devicectl`). Free profiles expire every 7 days and can be auto-refreshed over local Wi-Fi via a macOS `launchd` LaunchAgent when on the same network. *(HealthKit Background Delivery and TestFlight require a paid Apple Developer Program membership.)*
+  - **Per-Developer Bundle IDs**: HealthKit requires an explicit Bundle ID. Local signing settings and developer-specific Bundle IDs belong in a gitignored `iosApp/Configuration/Local.xcconfig` (copied from `Local.xcconfig.example`) so multiple contributors can build with their own Apple IDs without conflicts.
+  - **Free Local Testing (Personal Team)**: Standard foreground HealthKit reads and Polar/Garmin HTTPS APIs work on physical iPhones via Xcode (`xcodebuild` + `xcrun devicectl`). Free profiles expire every 7 days and can be auto-refreshed over local Wi-Fi via a macOS `launchd` LaunchAgent when on the same network. *(HealthKit Background Delivery and TestFlight require a paid Apple Developer Program membership.)* See [`docs/IOS_SETUP.md`](IOS_SETUP.md) for step-by-step setup instructions.
 
 ---
 
@@ -191,7 +191,7 @@ Because this is a private-first project shared among technical friends rather th
 - **iOS Kotlin Targets (`.github/workflows/android-ci.yml`, `ios-kotlin` job on `macos-latest`)**: Runs `./gradlew :core:domain:iosSimulatorArm64Test :composeApp:compileKotlinIosArm64 :composeApp:compileKotlinIosSimulatorArm64 :composeApp:linkDebugFrameworkIosSimulatorArm64`.
 - **Signed Android Releases (`.github/workflows/release.yml`)**: Triggered on `vX.Y.Z` tags or manual `workflow_dispatch`, signs both APK (verified with `apksigner` and published to GitHub Releases for Obtainium) and AAB using repository secrets.
 
-#### iOS Xcode Wrapper (`.github/workflows/ios-quality.yml`, active but inert until `iosApp/` exists)
+#### iOS Xcode Wrapper (`.github/workflows/ios-quality.yml`, active)
 - Triggers only on changes under `iosApp/` (the thin Xcode wrapper hosting the compiled KMP framework from `composeApp`).
 - **SwiftLint** (`--strict`, optional `.swiftlint.yml` at repo root) on the small amount of Swift in `iosApp/`.
 - **Build**: `xcodebuild build` of the `iosApp` project for the iOS Simulator with code signing disabled. The workflow copies a `Local.xcconfig.example` (if present) to the gitignored `Local.xcconfig`, so per-developer Bundle IDs never need to be committed. The Xcode build phase invokes Gradle to build the KMP framework.

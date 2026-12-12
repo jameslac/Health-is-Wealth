@@ -86,3 +86,14 @@ In GitHub: **Settings → Secrets and variables → Actions → New repository s
    - Run **Release Android App** with `0.1.1`.
    - Open **Health is Wealth** on your phone and tap **Check for Updates** → **Download & Install v0.1.1**.
    - Allow **"Install unknown apps"** for Health is Wealth if prompted (one-time Android setting), confirm the update prompt, and verify the app now displays `v0.1.1 (build 101)`.
+
+---
+
+## 5. Sharing with Friends & Play Protect Warnings
+
+Registering `io.github.jameslac.healthiswealth` in the **Android Developer Console (Limited Distribution)** is separate from **Google Play Protect's unrecognized-app warning**:
+
+- **Why friends still see Play Protect warnings**: Any newly signed APK shared outside Google Play starts with low global install volume, so Play Protect shows an "unrecognized developer / app isn't recognized" scan prompt until your signing key is verified *and* the friend's device passes Play Protect's check (or is authorized).
+  - On current Android builds, a friend installing the APK directly can tap **More details → Install anyway** (or **Scan app** once) and enable **Install unknown apps** for their browser/files app.
+  - Under **Limited Distribution** (once global Android Developer Verification enforcement rolls out in **January 2027**), you also must **authorize each friend's device** in your Android Developer Console (via the console's device handshake/QR link, up to your 50-device limit)—otherwise non-authorized phones will hit Android's 24-hour "Advanced Flow" developer-options gate.
+- **If you want zero warnings & automatic updates for friends**: Switch friend distribution to **Google Play Console — Internal Testing** (`$25` one-time Play Console fee). Add your friends' Gmail addresses to the Internal Testing list (up to 100 testers, **no 12-tester / 14-day rule**), remove `REQUEST_INSTALL_PACKAGES` from `AndroidManifest.xml`, and upload the `.aab` built by `release.yml`. Friends install once from a Play Store link and receive automatic background updates with zero sideloading warnings.

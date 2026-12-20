@@ -1,8 +1,8 @@
 name: iOS Code Quality
 
-# Runs only when files under iosApp/ change, so it is inert until the iOS wrapper exists.
+# Runs when files under iosApp/ change.
 # iosApp/ is the thin Xcode project that hosts the Kotlin Multiplatform framework built
-# from composeApp (the Xcode build phase calls Gradle). Not a required check.
+# from composeApp (the Xcode build phase calls Gradle).
 on:
   pull_request:
     branches: [main]
@@ -25,37 +25,54 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  SWIFTLINT_VERSION: "0.65.1"
+  SWIFTLINT_SHA256: "c1e429b0599cf1b516f369a2d9ec04eaf0e436f3c12b637df8851fa52ff694d0"
+
 jobs:
   swiftlint:
     name: Swift Lint (SwiftLint)
     runs-on: macos-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
 
-      - name: Run SwiftLint
+      - name: Install pinned SwiftLint
         run: |
-          if ! command -v swiftlint >/dev/null 2>&1; then
-            brew install swiftlint
-          fi
-          swiftlint lint --strict --reporter github-actions-logging iosApp
+          curl -fsSL -o portable_swiftlint.zip \
+            "https://github.com/realm/SwiftLint/releases/download/${SWIFTLINT_VERSION}/portable_swiftlint.zip"
+          printf '%s  portable_swiftlint.zip\n' "$SWIFTLINT_SHA256" | shasum -a 256 --check -
+          unzip -q -o portable_swiftlint.zip -d "$RUNNER_TEMP/swiftlint"
+          chmod +x "$RUNNER_TEMP/swiftlint/swiftlint"
+          echo "$RUNNER_TEMP/swiftlint" >> "$GITHUB_PATH"
+
+      - name: Run SwiftLint
+        run: swiftlint lint --strict --reporter github-actions-logging iosApp
 
   build:
     name: iOS Build (Simulator, unsigned)
     runs-on: macos-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: "17"
+
+      - name: Validate Gradle Wrapper
+        uses: gradle/actions/wrapper-validation@48b5f213c81028ace310571dc5ec0fbbca0b2947 # v4
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@48b5f213c81028ace310571dc5ec0fbbca0b2947 # v4
 
       - name: Provide placeholder Local.xcconfig
         run: |

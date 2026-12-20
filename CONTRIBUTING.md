@@ -1,0 +1,36 @@
+# Contributing to Health-is-Wealth
+
+Thank you for contributing! Before opening a pull request, please review [`AGENTS.md`](AGENTS.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+## Ground Rules
+
+1. **Branch & PR workflow**: Never push directly to `main`. Create a descriptive branch off `main` and open a pull request.
+2. **Public repository hygiene**: Never commit API keys, OAuth tokens, signing keystores (`*.jks`, `*.keystore`, `*.p12`, `*.p8`, `*.mobileprovision`), local config overrides (`local.properties`, `Local.xcconfig`, `.env`), local SQLite databases, or real personal health exports (`*.fit`, `*.gpx`, `*.tcx`, `*.csv`). Use strictly synthetic fixtures inside test directories (`src/commonTest/`, `src/androidUnitTest/`, `src/iosTest/`, or `fixtures/`).
+3. **Architecture & CI governance**: Keep `core:domain` free of Android/iOS platform dependencies, isolate OS APIs behind `expect`/`actual`, and evaluate whether new architectural boundaries or security constraints warrant a new CI check (see `AGENTS.md` Rule 9).
+
+## Local Verification
+
+```bash
+# Run shared domain and Android unit tests
+./gradlew :core:domain:jvmTest :composeApp:testDebugUnitTest
+
+# Run Android Lint and verify debug + release builds
+./gradlew :composeApp:lintDebug :composeApp:assembleDebug :composeApp:assembleRelease
+
+# Run repo hygiene and shell linting checks
+bash .github/scripts/check-sensitive-files.sh
+shellcheck .github/scripts/*.sh iosApp/scripts/*.sh .agents/setup.sh
+```
+
+If you have `ktlint`, `detekt-cli`, or `actionlint` installed locally, run them before pushing to catch formatting and workflow issues early.
+
+## macOS / iOS Verification
+
+```bash
+cp iosApp/Configuration/Local.xcconfig.example iosApp/Configuration/Local.xcconfig
+./gradlew :core:domain:iosSimulatorArm64Test :composeApp:compileKotlinIosArm64 :composeApp:compileKotlinIosSimulatorArm64
+xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
+  -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+```
+
+See [`docs/IOS_SETUP.md`](docs/IOS_SETUP.md) for physical iPhone installation and [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) for Android release signing.

@@ -52,7 +52,7 @@ keytool -genkeypair -v \
 
 Store `health-is-wealth-release.jks`, the keystore password, key alias (`healthiswealth`), and key password safely in your password manager, then remove any temporary copies outside your vault.
 
-### Step 2: Add GitHub Actions Repository Secrets
+### Step 2: Add GitHub Actions `release` Environment Secrets
 
 Encode the keystore file to base64 (macOS example):
 
@@ -60,7 +60,7 @@ Encode the keystore file to base64 (macOS example):
 base64 -i health-is-wealth-release.jks | pbcopy
 ```
 
-In GitHub: **Settings → Secrets and variables → Actions → New repository secret**, add:
+In GitHub: **Settings → Environments → `release`** (restricted to `main` and `v*` tags) → **Add environment secret**, add:
 
 | Secret Name | Value |
 | --- | --- |
@@ -70,7 +70,7 @@ In GitHub: **Settings → Secrets and variables → Actions → New repository s
 | `ANDROID_KEY_PASSWORD` | Key password you chose |
 
 > [!IMPORTANT]
-> Signing secrets are only referenced by `.github/workflows/release.yml` (triggered on version tags or manual `workflow_dispatch`), never by pull request workflows.
+> Signing secrets belong in the protected `release` environment referenced exclusively by `.github/workflows/release.yml` (never by pull request workflows or scheduled audit workflows).
 
 ---
 
@@ -78,7 +78,8 @@ In GitHub: **Settings → Secrets and variables → Actions → New repository s
 
 1. **Cut `v0.1.0`**:
    - Go to **Actions → Release Android App → Run workflow** and enter `0.1.0` (or push tag `git tag v0.1.0 && git push origin v0.1.0`).
-   - CI builds `:composeApp`, signs, verifies with `apksigner`, publishes GitHub Release `v0.1.0` with `health-is-wealth-v0.1.0.apk`, and uploads the `.aab` as a workflow artifact.
+   - CI builds `:composeApp`, signs, verifies with `apksigner`, generates `SHA256SUMS.txt` and a GitHub Actions build provenance attestation, publishes GitHub Release `v0.1.0` with `health-is-wealth-v0.1.0.apk` + `SHA256SUMS.txt`, and uploads the `.aab` as a workflow artifact.
+   - *(Optional)* Verify provenance of any downloaded APK with `gh attestation verify health-is-wealth-v0.1.0.apk --repo jameslac/Health-is-Wealth`.
 2. **Initial Install on Android**:
    - Download `health-is-wealth-v0.1.0.apk` from the GitHub Release page on your phone and install it.
    - Open **Health is Wealth** and confirm the screen displays `v0.1.0 (build 100)`.

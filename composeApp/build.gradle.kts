@@ -16,6 +16,7 @@ val appVersionCode: Int =
 val appVersionName: String =
     providers.gradleProperty("appVersionName")
         .orElse(providers.environmentVariable("APP_VERSION_NAME"))
+        .orElse(providers.environmentVariable("VERSION_NAME"))
         .getOrElse("0.1.0-local")
 
 val releaseKeystoreFile =

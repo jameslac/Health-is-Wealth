@@ -11,8 +11,6 @@ permissions:
 
 jobs:
   audit:
-    # TODO: Replace `secrets: inherit` with explicit `GEMINI_API_KEY` after adding
-    # `on.workflow_call.secrets` in jameslac/github-workflows/.github/workflows/ai-daily-audit.yml.
-    # Android release signing secrets are isolated in the `release` GitHub Environment.
-    uses: jameslac/github-workflows/.github/workflows/ai-daily-audit.yml@5aa1a38ac157185ba6cf8f43619098ed3bdf0a3c # main
-    secrets: inherit
+    uses: jameslac/github-workflows/.github/workflows/ai-daily-audit.yml@5cb1ba04c6833d801a6ab73ea59fc1b6ec5c5ad2 # main
+    secrets:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

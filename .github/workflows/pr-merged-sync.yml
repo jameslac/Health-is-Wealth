@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   sync:
-    uses: jameslac/github-workflows/.github/workflows/pr-merged-sync.yml@main
+    uses: jameslac/github-workflows/.github/workflows/pr-merged-sync.yml@5aa1a38ac157185ba6cf8f43619098ed3bdf0a3c # main
     secrets:
       TRELLO_API_KEY: ${{ secrets.TRELLO_API_KEY }}
       TRELLO_TOKEN: ${{ secrets.TRELLO_TOKEN }}

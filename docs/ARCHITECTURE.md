@@ -177,35 +177,36 @@ Because this is a private-first project shared among technical friends rather th
 **Health-is-Wealth** enforces code quality, architectural boundaries, and public-repo privacy hygiene through automated GitHub Actions checks that scale with the codebase.
 
 ### Active Repo-Level Checks (`.github/workflows/repo-checks.yml` & `.editorconfig`)
-- **Secret Scanning (`gitleaks/gitleaks-action@v3`)**: Scans commit history and pull requests to prevent accidental leaks of API keys, OAuth tokens, or private keys.
-- **Sensitive & Personal-Data File Guard (`.github/scripts/check-sensitive-files.sh`)**: Blocks tracked keystores/keys (`*.keystore`, `*.jks`, `*.p12`, `*.pfx`, `*.pem`, `*.key`, `keystore.properties`), local/credential configs (`local.properties`, `Local.xcconfig`, `google-services.json`, `service-account*.json`, `.env*` except `.env.example`/`.env.sample`/`.env.template`), and raw `*.fit`/`*.gpx`/`*.tcx`/`*.csv` exports outside synthetic `src/test/`, `src/androidTest/`, or `fixtures/` directories.
-- **Workflow & Script Linting (`rhysd/actionlint:1.7.12` + `shellcheck`)**: Validates GitHub Actions YAML syntax, expressions, runner labels, and helper shell scripts.
+- **Secret Scanning (`gitleaks/gitleaks-action`, SHA-pinned)**: Scans commit history and pull requests to prevent accidental leaks of API keys, OAuth tokens, or private keys (paired with GitHub native Secret Scanning + Push Protection).
+- **Sensitive & Personal-Data File Guard (`.github/scripts/check-sensitive-files.sh`)**: Blocks tracked keystores/keys (`*.keystore`, `*.jks`, `*.p12`, `*.pfx`, `*.pem`, `*.key`, `*.p8`, `*.mobileprovision`, `keystore.properties`, `*.secrets.properties`), local/credential configs (`local.properties`, `Local.xcconfig`, `google-services.json`, `GoogleService-Info.plist`, `*service-account*.json`, `.env*` except `.env.example`/`.env.sample`/`.env.template`), and raw `*.fit`/`*.gpx`/`*.tcx`/`*.csv` exports or SQLite databases (`*.db`/`*.sqlite`/`*.sqlite3`) outside synthetic test/fixtures directories (`src/test/`, `src/commonTest/`, `src/androidTest/`, `src/androidUnitTest/`, `src/iosTest/`, `src/jvmTest/`, or `fixtures/`).
+- **Workflow & Script Linting (`rhysd/actionlint:1.7.12` + `shellcheck`)**: Validates GitHub Actions YAML syntax, expressions, runner labels, and all shell scripts (`.github/scripts/*.sh`, `iosApp/scripts/*.sh`, `.agents/setup.sh`).
+- **Supply-Chain Pinning**: GitHub Actions are pinned to full 40-character commit SHAs, downloaded linter binaries (`ktlint`, `detekt-cli`, `portable_swiftlint.zip`, `actionlint`) are SHA-256 verified before execution, and `gradle/wrapper/gradle-wrapper.properties` pins `distributionSha256Sum` alongside `gradle/actions/wrapper-validation`.
 - **Shared Formatting Baseline (`.editorconfig`)**: Establishes consistent line endings, indentation, Kotlin line length (`120`), `ktlint_code_style = android_studio`, and Compose PascalCase function naming (`ktlint_function_naming_ignore_when_annotated_with = Composable`).
 
 ### Active Kotlin, Android & iOS Checks
 
 #### Phase 1 — Kotlin Quality (`.github/workflows/kotlin-quality.yml`), KMP Build (`.github/workflows/android-ci.yml`) & Release (`.github/workflows/release.yml`)
-- **Kotlin Formatting (ktlint)**: Standalone ktlint CLI (pinned) reading `.editorconfig`. Kept separate from Gradle on purpose: it needs no plugin wiring, so it never conflicts with the app build setup and runs identically on any machine.
-- **Static Analysis (detekt)**: Standalone detekt CLI (pinned) over the whole repo with Compose ruleset configuration in `config/detekt/detekt.yml`. Planned follow-up: add the `io.nlopez.compose.rules` ruleset for Compose best practices (`ViewModelForwarding`, `RememberMissing`, `MutableStateAutoboxing`, Modifier ordering).
-- **Android Build, Test & Lint (`.github/workflows/android-ci.yml`, `android` job)**: Runs `./gradlew :core:domain:jvmTest :composeApp:testDebugUnitTest :composeApp:lintDebug :composeApp:assembleDebug :composeApp:assembleRelease` with zero signing secrets.
+- **Kotlin Formatting (ktlint)**: Standalone ktlint CLI (pinned + SHA-256 verified) reading `.editorconfig`. Kept separate from Gradle on purpose: it needs no plugin wiring, so it never conflicts with the app build setup and runs identically on any machine.
+- **Static Analysis (detekt)**: Standalone detekt CLI (pinned + SHA-256 verified) over the whole repo with Compose ruleset configuration in `config/detekt/detekt.yml`. Planned follow-up: add the `io.nlopez.compose.rules` ruleset for Compose best practices (`ViewModelForwarding`, `RememberMissing`, `MutableStateAutoboxing`, Modifier ordering).
+- **Android Build, Test & Lint (`.github/workflows/android-ci.yml`, `android` job)**: Runs `./gradlew :core:domain:jvmTest :composeApp:testDebugUnitTest :composeApp:lintDebug :composeApp:assembleDebug :composeApp:assembleRelease` with zero signing secrets. Android manifest enforces `allowBackup="false"`, `usesCleartextTraffic="false"`, `data_extraction_rules.xml` (disabling Android 12+ cloud backup and device-to-device transfer), and `backup_rules.xml`.
 - **iOS Kotlin Targets (`.github/workflows/android-ci.yml`, `ios-kotlin` job on `macos-latest`)**: Runs `./gradlew :core:domain:iosSimulatorArm64Test :composeApp:compileKotlinIosArm64 :composeApp:compileKotlinIosSimulatorArm64 :composeApp:linkDebugFrameworkIosSimulatorArm64`.
-- **Signed Android Releases (`.github/workflows/release.yml`)**: Triggered on `vX.Y.Z` tags or manual `workflow_dispatch`, signs both APK (verified with `apksigner` and published to GitHub Releases for Obtainium) and AAB using repository secrets.
+- **Signed Android Releases (`.github/workflows/release.yml`)**: Triggered on `vX.Y.Z` tags or manual `workflow_dispatch`, scoped to the protected `release` GitHub Actions Environment (isolating signing secrets from other workflows). Signs both APK (verified with `apksigner`, accompanied by `SHA256SUMS.txt` and GitHub Actions build provenance attestation via `actions/attest-build-provenance`) and AAB.
 
 #### iOS Xcode Wrapper (`.github/workflows/ios-quality.yml`, active)
 - Triggers only on changes under `iosApp/` (the thin Xcode wrapper hosting the compiled KMP framework from `composeApp`).
-- **SwiftLint** (`--strict`, optional `.swiftlint.yml` at repo root) on the small amount of Swift in `iosApp/`.
-- **Build**: `xcodebuild build` of the `iosApp` project for the iOS Simulator with code signing disabled. The workflow copies a `Local.xcconfig.example` (if present) to the gitignored `Local.xcconfig`, so per-developer Bundle IDs never need to be committed. The Xcode build phase invokes Gradle to build the KMP framework.
-- The sensitive-file guard blocks `Local.xcconfig`, `*.p8`, `*.mobileprovision`, and `GoogleService-Info.plist`.
-- `.github/dependabot.yml` updates GitHub Actions, Gradle (KMP build) and Swift Package Manager (`iosApp`) dependencies weekly, grouped.
+- **SwiftLint** (pinned `portable_swiftlint.zip` with SHA-256 verification, `--strict`, optional `.swiftlint.yml` at repo root) on the small amount of Swift in `iosApp/`.
+- **Build**: `xcodebuild build` of the `iosApp` project for the iOS Simulator with code signing disabled, with Gradle wrapper validation and Gradle caching enabled. The workflow copies a `Local.xcconfig.example` (if present) to the gitignored `Local.xcconfig`, so per-developer Bundle IDs never need to be committed. The Xcode build phase invokes Gradle to build the KMP framework.
+- `.github/dependabot.yml` updates GitHub Actions (including commit SHAs) and Gradle (KMP build) dependencies weekly, grouped (SwiftPM Dependabot updates will be enabled once `iosApp/` adopts SwiftPM dependencies).
 
-#### Branch Protection
-No checks are configured as required on `main`; all checks are advisory and merges remain a manual decision.
+#### Repository Protection & Security Controls
+- Branch and tag rulesets protect `main` (preventing force-pushes and branch deletion) and `v*` release tags (restricting release tag creation/mutation).
+- GitHub Code Security features (Secret Scanning + Push Protection, Dependabot alerts/security updates, Private Vulnerability Reporting, and CodeQL) complement the repository workflows.
 
 #### Phase 2 — Activated as Specific Modules & Systems Land
 - **Architecture Boundary Tests (`Konsist`)**: JUnit tests enforcing `AGENTS.md` structural rules — `commonMain` source sets (e.g. `:core:domain`) stay free of `android.*`/`androidx.*`/`platform.*` imports, with platform APIs only behind `expect`/`actual` in `androidMain`/`iosMain`, `:integrations:*` modules stay decoupled from each other and from `:feature:*`, every integration implements `HealthConnection`, secrets only go through the `core:security` secure-storage wrapper, and raw `android.util.Log` calls cannot leak sensitive health/token payloads.
 - **Room Schema & Migration Validator** (when `:core:database` lands): `exportSchema = true` tracked schema JSON snapshots plus `MigrationTestHelper` tests to prevent destructive migrations of local user health history.
 - **Dependency & Supply-Chain Checks**: Grouped Dependabot updates and dependency boundary/vulnerability checks (`dependency-guard` / GitHub dependency submission).
-- **Release Hardening Checks**: Manifest security assertions (`allowBackup="false"`, cleartext traffic disabled) and APK size tracking alongside R8 verification (`assembleRelease`).
+- **Release Hardening Checks**: Manifest security assertions (`allowBackup="false"`, `dataExtractionRules`, cleartext traffic disabled) and APK size tracking alongside R8 verification (`assembleRelease`).
 - **Compose UI Snapshot Tests** (optional, as `:core:designsystem` matures): JVM-based screenshot regression tests (Paparazzi or Roborazzi) without emulator overhead.
 
 ### Architecture-to-CI Governance

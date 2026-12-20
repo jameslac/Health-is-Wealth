@@ -21,7 +21,7 @@ is_allowed_env_template() {
 is_synthetic_fixture_path() {
   local path_lower="$1"
   case "$path_lower" in
-    */src/test/*|src/test/*|*/src/androidtest/*|src/androidtest/*|*/fixtures/*|fixtures/*)
+    */src/test/*|src/test/*|*/src/commontest/*|src/commontest/*|*/src/androidtest/*|src/androidtest/*|*/src/androidunittest/*|src/androidunittest/*|*/src/iostest/*|src/iostest/*|*/src/jvmtest/*|src/jvmtest/*|*/fixtures/*|fixtures/*)
       return 0
       ;;
     *)
@@ -45,10 +45,10 @@ while IFS= read -r -d '' file; do
   base_lower=$(basename "$file_lower")
 
   case "$base_lower" in
-    *.keystore|*.jks|*.p12|*.pfx|*.pem|*.key|*.p8|*.mobileprovision|keystore.properties)
+    *.keystore|*.jks|*.p12|*.pfx|*.pem|*.key|*.p8|*.mobileprovision|keystore.properties|*.secrets.properties)
       report_violation "$file" "signing key, provisioning profile, or private key material"
       ;;
-    local.properties|local.xcconfig|google-services.json|googleservice-info.plist|service-account*.json)
+    local.properties|local.xcconfig|google-services.json|googleservice-info.plist|*service-account*.json)
       report_violation "$file" "local or credential configuration file"
       ;;
     .env|.env.*)
@@ -56,9 +56,9 @@ while IFS= read -r -d '' file; do
         report_violation "$file" "environment secrets file; use .env.example for templates"
       fi
       ;;
-    *.fit|*.gpx|*.tcx|*.csv)
+    *.fit|*.gpx|*.tcx|*.csv|*.db|*.sqlite|*.sqlite3)
       if ! is_synthetic_fixture_path "$file_lower"; then
-        report_violation "$file" "possible personal health/activity export (.fit/.gpx/.tcx/.csv) outside synthetic test/fixtures path"
+        report_violation "$file" "possible personal health/activity export or local SQLite database outside synthetic test/fixtures path"
       fi
       ;;
   esac

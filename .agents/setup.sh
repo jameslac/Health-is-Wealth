@@ -11,8 +11,12 @@ ARCH="$(dpkg --print-architecture)"
 JDK17_HOME="/usr/lib/jvm/java-17-openjdk-${ARCH}"
 
 KTLINT_VERSION="1.5.0"
+KTLINT_SHA256="a16be01dcc480aab2f55f444b620142152f66e31564b3b9376506d624c28a2ad"
 DETEKT_VERSION="1.23.8"
+DETEKT_SHA256="ff9f9258879ff2ec4349114740221498afec46a85cf6302c9f80b06eb4429501"
 ACTIONLINT_VERSION="1.7.12"
+ACTIONLINT_SHA256_AMD64="8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
+ACTIONLINT_SHA256_ARM64="325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6"
 
 run_root() {
   if [ "$(id -u)" -eq 0 ]; then
@@ -83,6 +87,7 @@ if [ ! -x "$HOME/.local/bin/ktlint" ] ||
   tmp_ktlint="$(mktemp)"
   curl -fsSL -o "$tmp_ktlint" \
     "https://github.com/pinterest/ktlint/releases/download/${KTLINT_VERSION}/ktlint"
+  printf '%s  %s\n' "$KTLINT_SHA256" "$tmp_ktlint" | sha256sum --check -
   chmod +x "$tmp_ktlint"
   mv "$tmp_ktlint" "$HOME/.local/bin/ktlint"
 fi
@@ -94,6 +99,7 @@ if [ ! -x "$DETEKT_DIR/bin/detekt-cli" ] ||
   tmp_detekt="$(mktemp -d)"
   curl -fsSL -o "$tmp_detekt/detekt-cli.zip" \
     "https://github.com/detekt/detekt/releases/download/v${DETEKT_VERSION}/detekt-cli-${DETEKT_VERSION}.zip"
+  printf '%s  %s\n' "$DETEKT_SHA256" "$tmp_detekt/detekt-cli.zip" | sha256sum --check -
   unzip -q "$tmp_detekt/detekt-cli.zip" -d "$tmp_detekt"
   rm -rf "$DETEKT_DIR"
   mv "$tmp_detekt/detekt-cli-${DETEKT_VERSION}" "$DETEKT_DIR"
@@ -104,9 +110,18 @@ fi
 if [ ! -x "$HOME/.local/bin/actionlint" ] ||
    ! "$HOME/.local/bin/actionlint" -version 2>/dev/null | head -n 1 | grep -Fq "$ACTIONLINT_VERSION"; then
   echo "Installing actionlint ${ACTIONLINT_VERSION}..."
+  case "$ARCH" in
+    amd64) actionlint_sha256="$ACTIONLINT_SHA256_AMD64" ;;
+    arm64) actionlint_sha256="$ACTIONLINT_SHA256_ARM64" ;;
+    *)
+      echo "Error: Unsupported architecture '$ARCH' for pinned actionlint checksum." >&2
+      exit 1
+      ;;
+  esac
   tmp_actionlint="$(mktemp -d)"
   curl -fsSL -o "$tmp_actionlint/actionlint.tar.gz" \
     "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_${ARCH}.tar.gz"
+  printf '%s  %s\n' "$actionlint_sha256" "$tmp_actionlint/actionlint.tar.gz" | sha256sum --check -
   tar -xzf "$tmp_actionlint/actionlint.tar.gz" -C "$tmp_actionlint" actionlint
   chmod +x "$tmp_actionlint/actionlint"
   mv "$tmp_actionlint/actionlint" "$HOME/.local/bin/actionlint"

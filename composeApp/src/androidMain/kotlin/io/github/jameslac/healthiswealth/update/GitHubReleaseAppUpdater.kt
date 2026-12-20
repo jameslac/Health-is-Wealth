@@ -12,6 +12,8 @@ import io.github.jameslac.healthiswealth.core.domain.ReleaseVersionParser
 import io.github.jameslac.healthiswealth.core.domain.UpdateCheckResult
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
@@ -55,11 +57,28 @@ class GitHubReleaseAppUpdater(private val context: Context) : AppUpdater {
     }
 
     override fun openInstallPermissionSettings() {
-        val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
-            data = Uri.parse("package:${context.packageName}")
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val candidateIntents = listOf(
+            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
+                data = Uri.parse("package:${context.packageName}")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            },
+            Intent(Settings.ACTION_SECURITY_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            },
+            Intent(Settings.ACTION_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        )
+        for (intent in candidateIntents) {
+            try {
+                context.startActivity(intent)
+                return
+            } catch (_: ActivityNotFoundException) {
+                // Fall back to the next settings screen when unsupported on this device.
+            } catch (_: SecurityException) {
+                // Fall back to the next settings screen when restricted by device policy.
+            }
         }
-        context.startActivity(intent)
     }
 
     private suspend fun fetchAndPromptInstall(apkUrl: String): AppUpdateUiState {
@@ -157,17 +176,28 @@ class GitHubReleaseAppUpdater(private val context: Context) : AppUpdater {
     }
 
     private fun copyStreamToDestination(connection: HttpURLConnection, destination: File): Boolean {
+        if (connection.contentLengthLong > MAX_APK_BYTES) {
+            throw IOException("Update APK exceeds maximum allowed size.")
+        }
         destination.parentFile?.mkdirs()
         val tempFile = File(destination.parentFile, "${destination.name}.tmp")
-        connection.inputStream.use { input ->
-            tempFile.outputStream().use { output ->
-                input.copyTo(output, COPY_BUFFER_BYTES)
+        var succeeded = false
+        try {
+            connection.inputStream.use { input ->
+                tempFile.outputStream().use { output ->
+                    copyBounded(input, output, MAX_APK_BYTES, COPY_BUFFER_BYTES)
+                }
+            }
+            if (destination.exists()) {
+                destination.delete()
+            }
+            succeeded = tempFile.renameTo(destination)
+            return succeeded
+        } finally {
+            if (!succeeded) {
+                tempFile.delete()
             }
         }
-        if (destination.exists()) {
-            destination.delete()
-        }
-        return tempFile.renameTo(destination)
     }
 
     private fun openHttpsFollowingRedirects(initialUrl: String): HttpURLConnection? {
@@ -175,7 +205,7 @@ class GitHubReleaseAppUpdater(private val context: Context) : AppUpdater {
         var hops = 0
         var resolved: HttpURLConnection? = null
         while (hops <= MAX_REDIRECTS && resolved == null) {
-            if (!ReleaseVersionParser.isTrustedHttpsUrl(currentUrl)) {
+            if (!ReleaseVersionParser.isTrustedReleaseRedirectUrl(currentUrl)) {
                 return null
             }
             val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
@@ -213,5 +243,20 @@ class GitHubReleaseAppUpdater(private val context: Context) : AppUpdater {
         const val CONNECT_TIMEOUT_MS = 15_000
         const val READ_TIMEOUT_MS = 30_000
         const val COPY_BUFFER_BYTES = 8192
+        const val MAX_APK_BYTES = 150L * 1024L * 1024L
+    }
+}
+
+private fun copyBounded(input: InputStream, output: OutputStream, maxBytes: Long, bufferSize: Int) {
+    val buffer = ByteArray(bufferSize)
+    var totalBytes = 0L
+    var bytesRead = input.read(buffer)
+    while (bytesRead >= 0) {
+        totalBytes += bytesRead
+        if (totalBytes > maxBytes) {
+            throw IOException("Update APK exceeds maximum allowed size.")
+        }
+        output.write(buffer, 0, bytesRead)
+        bytesRead = input.read(buffer)
     }
 }

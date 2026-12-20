@@ -1,5 +1,6 @@
 # Gradle & build artifacts
 .gradle/
+.kotlin/
 build/
 */build/
 */*/build/
@@ -41,7 +42,12 @@ GoogleService-Info.plist
 service-account*.json
 play-service-account*.json
 
-# Personal health exports
+# Local databases & personal health exports
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
 *.fit
 *.FIT
 *.tcx

@@ -1,0 +1,30 @@
+name: Feature or Integration Request
+description: Propose a new feature, wearable integration, or architecture improvement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Problem or goal
+      description: What problem does this solve or what capability should be added?
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Wearable Integration (Garmin, Polar, Apple Health, Fitbit, Health Connect, etc.)
+        - Dashboard / Visualization
+        - AI Coach
+        - Security / Privacy / Distribution
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Proposed design & privacy considerations
+      description: Note any API limits, auth requirements, local-first storage needs, or Tier 1 / Tier 2 data mapping details.
+    validations:
+      required: false

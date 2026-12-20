@@ -58,6 +58,59 @@ class ReleaseVersionParserTest {
                 "Health-is-Wealth"
             )
         )
+        assertFalse(
+            ReleaseVersionParser.isTrustedApkDownloadUrl(
+                "https://github.com/jameslac/Health-is-Wealth/releases/download/../../../evil/repo/v1/app.apk",
+                "jameslac",
+                "Health-is-Wealth"
+            )
+        )
+        assertFalse(
+            ReleaseVersionParser.isTrustedApkDownloadUrl(
+                "https://github.com/jameslac/Health-is-Wealth/releases/download/v0.1.0@evil.com/app.apk",
+                "jameslac",
+                "Health-is-Wealth"
+            )
+        )
+    }
+
+    @Test
+    fun isTrustedReleaseRedirectUrlAllowsOnlyGitHubReleaseHosts() {
+        assertTrue(
+            ReleaseVersionParser.isTrustedReleaseRedirectUrl(
+                "https://objects.githubusercontent.com/github-production-release-asset-123/app.apk?token=abc"
+            )
+        )
+        assertTrue(
+            ReleaseVersionParser.isTrustedReleaseRedirectUrl(
+                "https://release-assets.githubusercontent.com/github-production-release-asset-123/app.apk"
+            )
+        )
+        assertTrue(
+            ReleaseVersionParser.isTrustedReleaseRedirectUrl(
+                "https://github.com:443/jameslac/Health-is-Wealth/releases/download/v0.1.0/app.apk"
+            )
+        )
+        assertFalse(
+            ReleaseVersionParser.isTrustedReleaseRedirectUrl(
+                "http://objects.githubusercontent.com/app.apk"
+            )
+        )
+        assertFalse(
+            ReleaseVersionParser.isTrustedReleaseRedirectUrl(
+                "https://evil.example.com/app.apk"
+            )
+        )
+        assertFalse(
+            ReleaseVersionParser.isTrustedReleaseRedirectUrl(
+                "https://github.com@evil.example.com/app.apk"
+            )
+        )
+        assertFalse(
+            ReleaseVersionParser.isTrustedReleaseRedirectUrl(
+                "https://objects.githubusercontent.com:8443/app.apk"
+            )
+        )
     }
 
     @Test

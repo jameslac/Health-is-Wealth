@@ -53,3 +53,14 @@ play-service-account*.json
 *.tcx
 *.gpx
 *.csv
+
+# Cloudflare Wrangler local state & secrets
+.wrangler/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+!.dev.vars.sample
+!.dev.vars.template
+wrangler.local.toml
+wrangler.local.json
+wrangler.local.jsonc

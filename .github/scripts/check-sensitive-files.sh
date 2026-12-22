@@ -18,6 +18,18 @@ is_allowed_env_template() {
   esac
 }
 
+is_allowed_dev_vars_template() {
+  local base_lower="$1"
+  case "$base_lower" in
+    .dev.vars.example|.dev.vars.sample|.dev.vars.template)
+      return 0
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+}
+
 is_synthetic_fixture_path() {
   local path_lower="$1"
   case "$path_lower" in
@@ -44,16 +56,28 @@ while IFS= read -r -d '' file; do
   file_lower=$(printf '%s' "$file" | tr '[:upper:]' '[:lower:]')
   base_lower=$(basename "$file_lower")
 
+  case "$file_lower" in
+    .wrangler/*|*/.wrangler/*)
+      report_violation "$file" "Cloudflare Wrangler local state directory; add .wrangler/ to .gitignore"
+      continue
+      ;;
+  esac
+
   case "$base_lower" in
     *.keystore|*.jks|*.p12|*.pfx|*.pem|*.key|*.p8|*.mobileprovision|keystore.properties|*.secrets.properties)
       report_violation "$file" "signing key, provisioning profile, or private key material"
       ;;
-    local.properties|local.xcconfig|google-services.json|googleservice-info.plist|*service-account*.json)
+    local.properties|local.xcconfig|google-services.json|googleservice-info.plist|*service-account*.json|wrangler.local.toml|wrangler.local.json|wrangler.local.jsonc)
       report_violation "$file" "local or credential configuration file"
       ;;
     .env|.env.*)
       if ! is_allowed_env_template "$base_lower"; then
         report_violation "$file" "environment secrets file; use .env.example for templates"
+      fi
+      ;;
+    .dev.vars|.dev.vars.*)
+      if ! is_allowed_dev_vars_template "$base_lower"; then
+        report_violation "$file" "Cloudflare Wrangler local secrets file; use .dev.vars.example for templates"
       fi
       ;;
     *.fit|*.gpx|*.tcx|*.csv|*.db|*.sqlite|*.sqlite3)

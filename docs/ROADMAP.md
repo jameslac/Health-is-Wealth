@@ -6,12 +6,13 @@ This document is the living master roadmap for **Health-is-Wealth**. It captures
 
 ## 1. Build Strategy: Clickable Shell + Demo Data First
 
-Instead of building database tables and wearable API clients in isolation before having screens, implementation proceeds in four incremental milestones:
+Instead of building database tables and wearable API clients in isolation before having screens, implementation proceeds in five incremental milestones:
 
 1. **Design system, navigation shell, and canonical domain contracts first**, backed by a deterministic **Synthetic Demo Data** repository (`FakeHealthRepository`). Both Android and iOS builds stay installable and navigable on physical phones right away, and UI work and wearable integrations decouple cleanly behind `:core:domain`.
 2. **Local encrypted credential storage and SQLite persistence next**, keeping Demo Data Mode strictly separate from real local tables.
 3. **Live wearable integration end-to-end**, starting with **Garmin Connect Personal API** before picking the next provider.
-4. **Conversational AI Coach last**, once real multi-day local history exists in SQLite to ground and tune prompts against.
+4. **Conversational AI Coach**, once real multi-day local history exists in SQLite to ground and tune prompts against.
+5. **Friend challenges and visual leaderboards**, keeping all raw biometrics local while syncing opt-in challenge scores through a pluggable `ChallengeTransport` backed by a self-hostable Cloudflare Workers + D1 hub.
 
 ### Hybrid Tracking Workflow
 
@@ -35,6 +36,10 @@ Instead of building database tables and wearable API clients in isolation before
 - **Wearable Integration Order**:
   - **Integration #1**: **Garmin Connect Personal API** (pull-only REST API: user's Personal API key exchanged for 24-hour access tokens, key-expiry reminders, Health JSON + Activity JSON / `.FIT` sync).
   - **Next Integration(s)**: Selected after Garmin is live and verified (candidates: Apple HealthKit, Polar AccessLink v3, Fitbit, Android Health Connect).
+- **Friend Challenges Sync (`:feature:challenges`, `backend/challenge-hub/`)**:
+  - Optional, self-hostable **Cloudflare Workers + D1** relay on the `$0` free tier (no inactivity pausing) accessed over `commonMain` Ktor HTTPS behind a pluggable `ChallengeTransport` interface in `:core:domain`.
+  - Designed for trusted friend groups with **visual leaderboards** and exportable **progress share cards** for group chats.
+  - Raw biometrics and wearable keys stay strictly on-device; only opt-in Tier 1 / personal-baseline-normalized challenge scores (optionally client-side E2EE) are synced via pull-on-open + local notifications (free iOS Personal Team compatible), using a device keypair stored in `SecretStore`.
 
 ---
 
@@ -49,7 +54,7 @@ Instead of building database tables and wearable API clients in isolation before
 | --- | --- | --- | --- |
 | **0** | Fix `deploy-ios.sh` target-device destination so automatic code signing works for free Personal Teams (and keep toolchain docs aligned with `gradle/libs.versions.toml` / `gradle-wrapper.properties`). | `iosApp/scripts/`, `docs/` | [#17](https://github.com/jameslac/Health-is-Wealth/issues/17) |
 | **1** | **Design System Foundation**: Extract/expand `Theme.kt`, add light/dark semantic health tokens (Recovery, Load/Strain, Sleep stages, HRV/Vitals), tabular numeral typography (`tnum`), and base card/state primitives (`HealthMetricCard`, `SectionHeader`, `StatusBadge`, `LoadingSkeleton`, `EmptyState`, `ErrorBanner`). Add Compose detekt rules in CI. | `:core:designsystem` | [#22](https://github.com/jameslac/Health-is-Wealth/issues/22) |
-| **2** | **Navigation 3 Shell & Settings Updater Migration**: Decide top-level tab/screen layout piece-by-piece first, then wire Navigation 3 (`navigation3-ui` + `kotlinx-serialization` + multiplatform ViewModel), per-tab back stacks, lightweight `AppContainer` DI graph, and migrate Build Metadata + Android **Check for Updates** into Settings / App Info. | `:composeApp` | [#23](https://github.com/jameslac/Health-is-Wealth/issues/23) |
+| **2** | **Navigation 3 Shell & Settings Updater Migration**: Decide top-level tab/screen layout piece-by-piece first (accounting for a planned **Challenges** destination without implementing it in Milestone 1), then wire Navigation 3 (`navigation3-ui` + `kotlinx-serialization` + multiplatform ViewModel), per-tab back stacks, lightweight `AppContainer` DI graph, and migrate Build Metadata + Android **Check for Updates** into Settings / App Info. | `:composeApp` | [#23](https://github.com/jameslac/Health-is-Wealth/issues/23) |
 | **3** | **Canonical Domain Models & Synthetic Demo Repo**: Implement Tier 1 raw biometrics, Tier 2 `VendorMetric` / `SynthesizedSummary`, `Capability` / `HealthConnection` / `SyncResult`, `HealthRepository`, baseline synthesized pillar calculators + `commonTest` unit tests, and deterministic 30-day `FakeHealthRepository` with switchable vendor profiles. Add Konsist boundary tests in CI. | `:core:domain` | [#24](https://github.com/jameslac/Health-is-Wealth/issues/24) |
 | **4** | **Today Dashboard Screen**: Date selector + sync status header, Hero Daily Synthesis pillars, capability-driven Vendor-Native Signal card, Key Vitals grid (Sleep, HRV vs. baseline, RHR, Steps/Active kcal), and Today's Workouts list wired to `FakeHealthRepository`. | `:feature:dashboard` | [#25](https://github.com/jameslac/Health-is-Wealth/issues/25) |
 | **5** | **Shared Canvas Charts, Drill-Downs & Trends/Workouts Views**: `LineTrendChart` (with baseline band), `SleepStageTimeline`, and `IntradayCurveChart` in `:core:designsystem`; Metric Detail screen (7d/30d/90d switcher + raw breakdown); Trends overview and Workout Log → Workout Detail views. Verify on Android and iOS devices before Milestone 2. | `:core:designsystem`, `:feature:dashboard` | [#26](https://github.com/jameslac/Health-is-Wealth/issues/26) |
@@ -107,6 +112,25 @@ Instead of building database tables and wearable API clients in isolation before
 
 ---
 
+### Milestone 5 — Friend Challenges & Visual Leaderboards
+
+**Goal**: Enable private friend-group challenges with visual leaderboards and shareable progress cards while keeping raw health records 100% local. *(GitHub Issues will be opened when Milestone 5 starts.)*
+
+- **Step 13 — Challenge Domain Contracts, Local Persistence & Visual Leaderboard UI (`:core:domain`, `:core:database`, `:feature:challenges`)**
+  - Define `Challenge`, `ChallengeMetric` (Tier 1 universal metrics + personal-baseline-normalized goals), `ChallengeMember`, `ChallengeScoreEntry`, and `ChallengeTransport` in `:core:domain`.
+  - Add SQLDelight `.sq`/`.sqm` tables for local challenge definitions, cached leaderboard standings, and sync watermarks, plus a `FakeChallengeTransport` for Demo Data Mode.
+  - Build challenge creation, active challenge detail, **visual leaderboard**, and exportable **Share Progress Card** UIs (for iMessage/WhatsApp/Discord group chats).
+  - Add Konsist guards preventing `:feature:challenges` from transmitting raw biometric models or wearable credentials and enforcing `SecretStore` for hub URLs/device keys.
+- **Step 14 — Self-Hostable Cloudflare Workers + D1 Challenge Hub (`backend/challenge-hub/`)**
+  - Implement a lightweight TypeScript Cloudflare Worker + D1 SQLite schema & migrations supporting rooms, invite codes, device-keypair-signed score upserts, leaderboard reads, basic rate limiting, and optional E2EE opaque payload storage.
+  - Add a contributor/friend self-hosting setup guide (`wrangler` deploy + D1 creation + zero-secret template config).
+  - Add a path-scoped GitHub Actions workflow (`backend/challenge-hub/**`) running TypeScript typecheck, lint, and Worker/D1 unit tests.
+- **Step 15 — Live Hub Sync, Invites & Privacy Controls (`:feature:challenges`, `:core:security`)**
+  - Implement `CloudflareHubChallengeTransport` using `commonMain` Ktor HTTPS and store the device signing keypair, hub URL, and challenge keys in `SecretStore`.
+  - Add QR code / invite-link join flow, pull-on-open foreground sync, optional local reminder notifications, and a **"Preview Data Shared in Challenge"** confirmation sheet showing exactly what leaves the device.
+
+---
+
 ## 4. CI Checks by Milestone (`AGENTS.md` Rule 9)
 
 | Step | New CI Check / Validator | Workflow / Location |
@@ -115,3 +139,7 @@ Instead of building database tables and wearable API clients in isolation before
 | **3** | **Konsist** architecture tests (`:core:domain` platform/UI purity, module isolation) | `.github/workflows/android-ci.yml` |
 | **6** | **Konsist** secret-storage & logging guards (no plain-prefs secrets, no raw `android.util.Log` in sensitive modules) | `.github/workflows/android-ci.yml` |
 | **7** | **`verifySqlDelightMigration`** + JVM/iOS SQLite migration tests on tracked `.sq`/`.sqm` files | `.github/workflows/android-ci.yml` |
+| **13** | **Konsist** privacy & boundary guards for `:feature:challenges` (allowlisted score payloads only, hub/device keys strictly in `SecretStore`) | `.github/workflows/android-ci.yml` |
+| **14** | Path-scoped Cloudflare Worker typecheck, lint, and D1 migration/unit tests for `backend/challenge-hub/` | `.github/workflows/challenge-hub-ci.yml` *(planned)* |
+
+*Note: Cloudflare Wrangler secret-file guards (`.dev.vars*`, `wrangler.local.*`, `.wrangler/`) are already active in [`.github/scripts/check-sensitive-files.sh`](../.github/scripts/check-sensitive-files.sh).*

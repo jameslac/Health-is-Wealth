@@ -5,8 +5,8 @@
 ## Verification
 
 <!-- List the tests, linters, or manual checks run locally. -->
-- [ ] `./gradlew :core:domain:jvmTest :composeApp:testDebugUnitTest`
-- [ ] `./gradlew :composeApp:lintDebug`
+- [ ] `./gradlew :core:domain:jvmTest :androidApp:testDebugUnitTest`
+- [ ] `./gradlew :androidApp:lintDebug`
 - [ ] `bash .github/scripts/check-sensitive-files.sh`
 
 ## Public Repo Hygiene & Governance Checklist

@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.jameslac.healthiswealth.core.domain.AppBuildInfo
 import io.github.jameslac.healthiswealth.core.domain.ReleaseCandidate
@@ -41,7 +42,6 @@ import io.github.jameslac.healthiswealth.update.AppUpdateUiState
 import io.github.jameslac.healthiswealth.update.AppUpdater
 import io.github.jameslac.healthiswealth.update.UnsupportedAppUpdater
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.ui.tooling.preview.Preview
 
 private const val METADATA_CARD_ALPHA = 0.55f
 

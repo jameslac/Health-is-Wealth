@@ -12,10 +12,10 @@ Thank you for contributing! Before opening a pull request, please review [`AGENT
 
 ```bash
 # Run shared domain and Android unit tests
-./gradlew :core:domain:jvmTest :composeApp:testDebugUnitTest
+./gradlew :core:domain:jvmTest :androidApp:testDebugUnitTest
 
 # Run Android Lint and verify debug + release builds
-./gradlew :composeApp:lintDebug :composeApp:assembleDebug :composeApp:assembleRelease
+./gradlew :androidApp:lintDebug :androidApp:assembleDebug :androidApp:assembleRelease
 
 # Run repo hygiene and shell linting checks
 bash .github/scripts/check-sensitive-files.sh

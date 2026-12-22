@@ -28,5 +28,6 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "HealthIsWealth"
+include(":androidApp")
 include(":composeApp")
 include(":core:domain")

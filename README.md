@@ -9,7 +9,7 @@ A local-first, privacy-centric mobile health and performance app (**Android & iO
 - `iosApp/` — Thin SwiftUI/Xcode host app embedding the compiled `ComposeApp` framework for iPhone & iOS Simulator.
 - `:core:domain` — Pure KMP domain module (`AppBuildInfo` in `commonMain`) targeting JVM/Android and iOS (`iosArm64`, `iosSimulatorArm64`) with zero UI or OS framework dependencies.
 
-See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full KMP architecture and planned integration/feature modules, and [`AGENTS.md`](AGENTS.md) for contributor and security rules.
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full KMP architecture and planned integration/feature modules, [`docs/ROADMAP.md`](docs/ROADMAP.md) for the step-by-step build order and active milestone issues, and [`AGENTS.md`](AGENTS.md) for contributor and security rules.
 
 ## Local Development
 

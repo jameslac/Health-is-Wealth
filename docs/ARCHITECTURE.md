@@ -1,6 +1,6 @@
 # Health-is-Wealth System Architecture
 
-This document outlines the architectural design and module plan for **Health-is-Wealth**.
+This document outlines the architectural design and module plan for **Health-is-Wealth**. See [`docs/ROADMAP.md`](ROADMAP.md) for the step-by-step implementation order and active milestone issues.
 
 ---
 
@@ -26,7 +26,7 @@ flowchart TD
     subgraph Core["Shared KMP Core (:core:* — commonMain)"]
         DOM["Canonical Domain Models\nTier 1: Raw Biometrics\nTier 2: Native & Synthesized Signals"]
         ENG["Interpretation & Scoring Engine"]
-        DB[("Local SQLite (Room KMP / SQLDelight)\n& Keystore / Keychain")]
+        DB[("Local SQLite (SQLDelight)\n& Keystore / Keychain")]
     end
 
     subgraph Features["Shared UI (:feature:* — Compose Multiplatform)"]
@@ -64,8 +64,8 @@ Health-is-Wealth/
 ├── iosApp/                       # [Initialized] Thin Xcode project hosting the compiled KMP ComposeApp framework
 ├── core/
 │   ├── domain/                   # [Initialized] commonMain: Canonical models, build metadata, HealthConnection interfaces, scoring logic
-│   ├── database/                 # [Planned] Room KMP / SQLDelight local SQLite entities, DAOs, repositories
-│   ├── security/                 # [Planned] expect/actual secure storage (Android Keystore / iOS Keychain)
+│   ├── database/                 # [Planned] SQLDelight schemas (.sq/.sqm), generated queries, platform drivers, repositories
+│   ├── security/                 # [Planned] expect/actual secure storage (DataStore + Tink / Android Keystore; iOS Keychain)
 │   └── designsystem/             # [Planned] Shared Compose Multiplatform theme, typography, rings, charts, cards
 ├── integrations/                 # [Planned]
 │   ├── garmin/                   # Primary: Official Garmin Personal API (JSON + .FIT parser via Ktor)
@@ -204,7 +204,7 @@ Because this is a private-first project shared among technical friends rather th
 
 #### Phase 2 — Activated as Specific Modules & Systems Land
 - **Architecture Boundary Tests (`Konsist`)**: JUnit tests enforcing `AGENTS.md` structural rules — `commonMain` source sets (e.g. `:core:domain`) stay free of `android.*`/`androidx.*`/`platform.*` imports, with platform APIs only behind `expect`/`actual` in `androidMain`/`iosMain`, `:integrations:*` modules stay decoupled from each other and from `:feature:*`, every integration implements `HealthConnection`, secrets only go through the `core:security` secure-storage wrapper, and raw `android.util.Log` calls cannot leak sensitive health/token payloads.
-- **Room Schema & Migration Validator** (when `:core:database` lands): `exportSchema = true` tracked schema JSON snapshots plus `MigrationTestHelper` tests to prevent destructive migrations of local user health history.
+- **SQLDelight Schema & Migration Validator** (when `:core:database` lands): tracked `.sq` schemas and `.sqm` migrations verified by the `verifySqlDelightMigration` Gradle task plus JVM/iOS SQLite migration tests to prevent destructive migrations of local user health history.
 - **Dependency & Supply-Chain Checks**: Grouped Dependabot updates and dependency boundary/vulnerability checks (`dependency-guard` / GitHub dependency submission).
 - **Release Hardening Checks**: Manifest security assertions (`allowBackup="false"`, `dataExtractionRules`, cleartext traffic disabled) and APK size tracking alongside R8 verification (`assembleRelease`).
 - **Compose UI Snapshot Tests** (optional, as `:core:designsystem` matures): JVM-based screenshot regression tests (Paparazzi or Roborazzi) without emulator overhead.

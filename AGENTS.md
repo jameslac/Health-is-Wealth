@@ -27,7 +27,7 @@ This document defines the architectural principles, codebase structure, and coll
 4. **Write Contributor-Friendly Code**:
    - Structure code so another technical contributor (e.g., a friend adding a Polar, Fitbit, Apple Health, or Health Connect integration) can understand the contracts and add a new data source or UI card without modifying core plumbing.
 5. **Local-First & Zero Credential Liability**:
-   - All user health data lives locally on the device (SQLite via Room KMP / SQLDelight).
+   - All user health data lives locally on the device (SQLite via SQLDelight).
    - All API keys and tokens (Garmin Personal API key, Polar OAuth tokens, Gemini API key) live strictly in hardware-backed encrypted device storage (**Android Keystore** on Android, **iOS Keychain** on iOS). Never hardcode secrets or log sensitive payloads.
 6. **Public Repository Hygiene**:
    - Treat this repository as **public at all times**. Never commit, push, or deploy anything sensitive—including API keys, OAuth tokens, signing keystores, local Xcode signing overrides (e.g., `Local.xcconfig`), `local.properties` / `.env` files, personal health exports (e.g., real `.FIT` files or JSON dumps), PII, or private/internal endpoints.
@@ -38,7 +38,7 @@ This document defines the architectural principles, codebase structure, and coll
 8. **Keep PR Descriptions Realigned with Latest Logic**:
    - Whenever you update logic or push new commits to an open PR branch, always realign the PR description (`gh pr edit --body ...`) so it reflects the **current cumulative changes** on the branch rather than leaving stale first-pass notes or superseded assumptions.
 9. **Evaluate CI Checks on Every Architecture Change**:
-   - Whenever introducing or changing an architectural boundary, module, data store/schema, wearable integration contract, build/release pipeline, or security/privacy constraint, explicitly evaluate whether a new GitHub Actions check or automated validator (e.g., linter rule, static analysis check, Konsist architecture test, Room schema/migration check, dependency boundary check, or repo hygiene guard) should be added or updated.
+   - Whenever introducing or changing an architectural boundary, module, data store/schema, wearable integration contract, build/release pipeline, or security/privacy constraint, explicitly evaluate whether a new GitHub Actions check or automated validator (e.g., linter rule, static analysis check, Konsist architecture test, SQLDelight schema/migration check, dependency boundary check, or repo hygiene guard) should be added or updated.
    - Either implement the check alongside the change and update [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), or explicitly note in the PR summary why no new CI check is needed.
 
 ---

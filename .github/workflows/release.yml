@@ -113,12 +113,12 @@ jobs:
       - name: Validate Gradle Wrapper
         uses: gradle/actions/wrapper-validation@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
-      - name: Install Android SDK Platform 36
+      - name: Install Android SDK Platform 37.2
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           set +o pipefail
           yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
-          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "build-tools;37.0.0" "platform-tools"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
@@ -137,13 +137,13 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew :composeApp:assembleRelease :composeApp:bundleRelease --stacktrace
+        run: ./gradlew :androidApp:assembleRelease :androidApp:bundleRelease --stacktrace
 
       - name: Verify APK signature, generate SHA-256 checksum, and stage release assets
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          APK_PATH="composeApp/build/outputs/apk/release/composeApp-release.apk"
-          AAB_PATH="composeApp/build/outputs/bundle/release/composeApp-release.aab"
+          APK_PATH="androidApp/build/outputs/apk/release/androidApp-release.apk"
+          AAB_PATH="androidApp/build/outputs/bundle/release/androidApp-release.aab"
 
           if [ ! -f "$APK_PATH" ]; then
             echo "::error::Expected signed APK at $APK_PATH"
@@ -154,7 +154,7 @@ jobs:
             exit 1
           fi
 
-          "$SDK_ROOT/build-tools/36.0.0/apksigner" verify --verbose "$APK_PATH"
+          "$SDK_ROOT/build-tools/37.0.0/apksigner" verify --verbose "$APK_PATH"
 
           APK_ASSET="health-is-wealth-v${VERSION_NAME}.apk"
           AAB_ASSET="health-is-wealth-v${VERSION_NAME}.aab"

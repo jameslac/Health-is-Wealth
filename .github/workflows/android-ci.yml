@@ -35,33 +35,33 @@ jobs:
       - name: Validate Gradle Wrapper
         uses: gradle/actions/wrapper-validation@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
-      - name: Install Android SDK Platform 36
+      - name: Install Android SDK Platform 37.2
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           set +o pipefail
           yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
-          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "build-tools;37.0.0" "platform-tools"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
       - name: Run unit tests
-        run: ./gradlew :core:domain:jvmTest :composeApp:testDebugUnitTest --stacktrace
+        run: ./gradlew :core:domain:jvmTest :androidApp:testDebugUnitTest --stacktrace
 
       - name: Run Android Lint
-        run: ./gradlew :composeApp:lintDebug --stacktrace
+        run: ./gradlew :androidApp:lintDebug --stacktrace
 
       - name: Build Debug APK
-        run: ./gradlew :composeApp:assembleDebug --stacktrace
+        run: ./gradlew :androidApp:assembleDebug --stacktrace
 
       - name: Build Release APK (unsigned R8 check)
-        run: ./gradlew :composeApp:assembleRelease --stacktrace
+        run: ./gradlew :androidApp:assembleRelease --stacktrace
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: health-is-wealth-debug-apk
-          path: composeApp/build/outputs/apk/debug/composeApp-debug.apk
+          path: androidApp/build/outputs/apk/debug/androidApp-debug.apk
           retention-days: 7
 
       - name: Upload Android Lint report
@@ -69,7 +69,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-lint-report
-          path: composeApp/build/reports/lint-results-debug.html
+          path: androidApp/build/reports/lint-results-debug.html
           if-no-files-found: ignore
           retention-days: 7
 

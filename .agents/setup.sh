@@ -2,9 +2,9 @@
 set -euo pipefail
 
 # Idempotent cloud environment setup for Health-is-Wealth (Linux).
-# Installs JDK 17, Android SDK 36 build tools, pinned CI linters, a Maven Central
+# Installs JDK 17, Android SDK 37.2 build tools, pinned CI linters, a Maven Central
 # GCS mirror Gradle init script (to avoid shared-IP HTTP 429 limits), and warms
-# the Gradle 8.13 dependency cache.
+# the Gradle dependency cache.
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ARCH="$(dpkg --print-architecture)"
@@ -66,19 +66,19 @@ mkdir -p "$HOME/.local/bin" "$HOME/.local/share" "$HOME/.gradle/init.d"
 
 SDK_ROOT="$ANDROID_HOME"
 SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
-if [ ! -d "$SDK_ROOT/platforms/android-36" ] ||
-   [ ! -d "$SDK_ROOT/build-tools/36.0.0" ] ||
+if [ ! -d "$SDK_ROOT/platforms/android-37.2" ] ||
+   [ ! -d "$SDK_ROOT/build-tools/37.0.0" ] ||
    [ ! -d "$SDK_ROOT/platform-tools" ]; then
   if [ ! -x "$SDKMANAGER" ]; then
     echo "Error: Android sdkmanager not found at $SDKMANAGER" >&2
     exit 1
   fi
-  echo "Installing Android SDK Platform 36, Build Tools 36.0.0, and Platform-Tools..."
+  echo "Installing Android SDK Platform 37.2, Build Tools 37.0.0, and Platform-Tools..."
   (
     set +o pipefail
     yes | "$SDKMANAGER" --licenses >/dev/null || true
   )
-  "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+  "$SDKMANAGER" --install "platforms;android-37.2" "build-tools;37.0.0" "platform-tools"
 fi
 
 if [ ! -x "$HOME/.local/bin/ktlint" ] ||
@@ -160,5 +160,5 @@ gradle.allprojects { proj ->
 EOF
 
 echo "Warming Gradle wrapper & unit test caches..."
-(cd "$REPO_ROOT" && ./gradlew :core:domain:jvmTest :composeApp:testDebugUnitTest --no-daemon)
+(cd "$REPO_ROOT" && ./gradlew :core:domain:jvmTest :androidApp:testDebugUnitTest --no-daemon)
 echo "Environment setup complete."

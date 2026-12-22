@@ -57,9 +57,9 @@ The project is organized into decoupled **Kotlin Multiplatform** modules (`commo
 
 ```text
 Health-is-Wealth/
-├── composeApp/                   # [Initialized] Shared Compose Multiplatform entrypoint, navigation, DI wiring
+├── androidApp/                   # [Initialized] Thin Android app wrapper (MainActivity, manifest, resources, signing, R8, updater)
+├── composeApp/                   # [Initialized] Shared Compose Multiplatform KMP library, navigation, DI wiring
 │   ├── src/commonMain/           # Shared App composable & Material 3 theme
-│   ├── src/androidMain/          # Android Activity, manifest, resources & platform bindings
 │   └── src/iosMain/              # iOS mainViewController() ComposeUIViewController entrypoint
 ├── iosApp/                       # [Initialized] Thin Xcode project hosting the compiled KMP ComposeApp framework
 ├── core/
@@ -82,7 +82,7 @@ Health-is-Wealth/
 
 ### Build Toolchain
 
-- **Build Stack**: Gradle `8.13` (Kotlin DSL, committed wrapper `./gradlew`, Version Catalog in `gradle/libs.versions.toml`), AGP `8.13.0`, Kotlin `2.2.10`, Compose Multiplatform `1.9.3`, Android `minSdk = 26` / `compileSdk = 36` / `targetSdk = 36`, iOS targets `iosArm64` + `iosSimulatorArm64` (static `ComposeApp` framework), JVM 17.
+- **Build Stack**: Gradle `9.9.4` (Kotlin DSL, committed wrapper `./gradlew` in `gradle/wrapper/gradle-wrapper.properties`, Version Catalog in `gradle/libs.versions.toml`), AGP `9.5.3` (`com.android.application` in `:androidApp` with built-in Kotlin; `com.android.kotlin.multiplatform.library` in `:composeApp`), Kotlin `2.5.0`, Compose Multiplatform `1.13.0`, Android `minSdk = 26` / `compileSdk = 37.2` (Build Tools `37.0.0`) / `targetSdk = 36`, iOS targets `iosArm64` + `iosSimulatorArm64` (static `ComposeApp` framework), JVM 17. *(Exact dependency versions live in `gradle/libs.versions.toml` and `gradle/wrapper/gradle-wrapper.properties`.)*
 
 ---
 
@@ -188,7 +188,7 @@ Because this is a private-first project shared among technical friends rather th
 #### Phase 1 — Kotlin Quality (`.github/workflows/kotlin-quality.yml`), KMP Build (`.github/workflows/android-ci.yml`) & Release (`.github/workflows/release.yml`)
 - **Kotlin Formatting (ktlint)**: Standalone ktlint CLI (pinned + SHA-256 verified) reading `.editorconfig`. Kept separate from Gradle on purpose: it needs no plugin wiring, so it never conflicts with the app build setup and runs identically on any machine.
 - **Static Analysis (detekt)**: Standalone detekt CLI (pinned + SHA-256 verified) over the whole repo with Compose ruleset configuration in `config/detekt/detekt.yml`. Planned follow-up: add the `io.nlopez.compose.rules` ruleset for Compose best practices (`ViewModelForwarding`, `RememberMissing`, `MutableStateAutoboxing`, Modifier ordering).
-- **Android Build, Test & Lint (`.github/workflows/android-ci.yml`, `android` job)**: Runs `./gradlew :core:domain:jvmTest :composeApp:testDebugUnitTest :composeApp:lintDebug :composeApp:assembleDebug :composeApp:assembleRelease` with zero signing secrets. Android manifest enforces `allowBackup="false"`, `usesCleartextTraffic="false"`, `data_extraction_rules.xml` (disabling Android 12+ cloud backup and device-to-device transfer), and `backup_rules.xml`.
+- **Android Build, Test & Lint (`.github/workflows/android-ci.yml`, `android` job)**: Runs `./gradlew :core:domain:jvmTest :androidApp:testDebugUnitTest :androidApp:lintDebug :androidApp:assembleDebug :androidApp:assembleRelease` with zero signing secrets. Android manifest enforces `allowBackup="false"`, `usesCleartextTraffic="false"`, `data_extraction_rules.xml` (disabling Android 12+ cloud backup and device-to-device transfer), and `backup_rules.xml`.
 - **iOS Kotlin Targets (`.github/workflows/android-ci.yml`, `ios-kotlin` job on `macos-latest`)**: Runs `./gradlew :core:domain:iosSimulatorArm64Test :composeApp:compileKotlinIosArm64 :composeApp:compileKotlinIosSimulatorArm64 :composeApp:linkDebugFrameworkIosSimulatorArm64`.
 - **Signed Android Releases (`.github/workflows/release.yml`)**: Triggered on `vX.Y.Z` tags or manual `workflow_dispatch`, scoped to the protected `release` GitHub Actions Environment (isolating signing secrets from other workflows). Signs both APK (verified with `apksigner`, accompanied by `SHA256SUMS.txt` and GitHub Actions build provenance attestation via `actions/attest-build-provenance`) and AAB.
 

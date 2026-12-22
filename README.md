@@ -4,7 +4,8 @@ A local-first, privacy-centric mobile health and performance app (**Android & iO
 
 ## Current Project Layout
 
-- `:composeApp` — Shared Compose Multiplatform UI (`commonMain`), Android entrypoint (`androidMain`, `io.github.jameslac.healthiswealth`), and iOS `ComposeUIViewController` (`iosMain`), currently displaying build and update metadata (`App`).
+- `:androidApp` — Thin Android application wrapper (`com.android.application`, `io.github.jameslac.healthiswealth`, `MainActivity`, manifest, resources, signing, R8, GitHub Releases updater).
+- `:composeApp` — Shared Compose Multiplatform KMP library (`commonMain`) and iOS `ComposeUIViewController` (`iosMain`) exporting the static `ComposeApp` framework, currently displaying build and update metadata (`App`).
 - `iosApp/` — Thin SwiftUI/Xcode host app embedding the compiled `ComposeApp` framework for iPhone & iOS Simulator.
 - `:core:domain` — Pure KMP domain module (`AppBuildInfo` in `commonMain`) targeting JVM/Android and iOS (`iosArm64`, `iosSimulatorArm64`) with zero UI or OS framework dependencies.
 
@@ -14,24 +15,24 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full KMP architecture
 
 ### Prerequisites
 - **JDK 17**
-- **Android Studio / Android SDK Platform 36** (Build Tools `36.0.0`)
+- **Android Studio / Android SDK Platform 37.2** (Build Tools `37.0.0`)
 - **Xcode** (macOS only, for compiling iOS Kotlin targets)
-- Gradle `8.13` is managed automatically via the committed `./gradlew` wrapper.
+- Gradle is managed automatically via the committed `./gradlew` wrapper (see `gradle/wrapper/gradle-wrapper.properties`).
 
 ### Build & Verify Locally
 
 ```bash
 # Run pure-Kotlin domain tests and Android unit tests
-./gradlew :core:domain:jvmTest :composeApp:testDebugUnitTest
+./gradlew :core:domain:jvmTest :androidApp:testDebugUnitTest
 
 # Run Android Lint checks
-./gradlew :composeApp:lintDebug
+./gradlew :androidApp:lintDebug
 
 # Build debug APK (installs side-by-side with release via .debug suffix)
-./gradlew :composeApp:assembleDebug
+./gradlew :androidApp:assembleDebug
 
 # Verify release build with R8 minification & resource shrinking
-./gradlew :composeApp:assembleRelease
+./gradlew :androidApp:assembleRelease
 
 # macOS only: compile & test iOS Kotlin targets
 ./gradlew :core:domain:iosSimulatorArm64Test \

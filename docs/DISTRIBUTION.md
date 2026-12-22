@@ -23,7 +23,7 @@ This document explains how **Health is Wealth** is built, signed, installed on y
 
 ## 2. Rules for Preserving Data Across Updates
 
-Android only allows an **in-place update** (preserving your local SQLite/Room database and Keystore keys) when all three invariants hold:
+Android only allows an **in-place update** (preserving your local SQLite/SQLDelight database and Keystore keys) when all three invariants hold:
 
 1. **Same `applicationId`**:
    - Release builds use `io.github.jameslac.healthiswealth`.

@@ -6,7 +6,7 @@ This document outlines the architectural design and module plan for **Health-is-
 
 ## 1. High-Level System Overview
 
-**Health-is-Wealth** uses a **Local-First, Bring-Your-Own-Key (BYOK)** architecture built with **Kotlin Multiplatform (KMP) + Compose Multiplatform**, targeting both **Android and iOS** from a shared Kotlin codebase. There is no centralized cloud backend storing user credentials or personal health records.
+**Health-is-Wealth** uses a **Local-First, Bring-Your-Own-Key (BYOK)** architecture built with **Kotlin Multiplatform (KMP) + Compose Multiplatform**, targeting both **Android and iOS** from a shared Kotlin codebase. There is no centralized cloud backend storing user credentials or personal health records. Optional **Friend Challenges** use an opt-in, self-hostable ("Bring-Your-Own-Hub") Cloudflare Workers + D1 relay that stores only minimal daily challenge progress payloads (optionally client-side E2EE)—never raw health records or wearable credentials.
 
 ```mermaid
 flowchart TD
@@ -17,6 +17,7 @@ flowchart TD
         AH["Apple HealthKit\n(iOS On-Device)"]
         FB["Fitbit / Health Connect\n(Android / Cloud)"]
         AI_API["Gemini API / On-Device AI"]
+        HUB["Optional Challenge Hub\n(BYO Cloudflare Workers + D1)"]
     end
 
     subgraph Connections["Integration Layer (:integrations:*)"]
@@ -32,6 +33,7 @@ flowchart TD
     subgraph Features["Shared UI (:feature:* — Compose Multiplatform)"]
         UI["Adaptive Dashboard UI\n(Android & iOS)"]
         COACH["Conversational AI Coach"]
+        CHALLENGES["Friend Challenges & Leaderboards"]
         SETTINGS["Connections & Key Manager"]
     end
 
@@ -45,7 +47,9 @@ flowchart TD
     ENG --> DB
     DB --> UI
     DB --> COACH
+    DB --> CHALLENGES
     COACH <--> AI_API
+    CHALLENGES <--> HUB
     SETTINGS --> DB
 ```
 
@@ -74,10 +78,13 @@ Health-is-Wealth/
 │   ├── apple-health/             # iosMain: On-device Apple HealthKit bridge
 │   ├── fitbit/                   # Fitbit Web API integration (for Fitbit users)
 │   └── health-connect/           # androidMain: On-device Android Health Connect integration
-└── feature/                      # [Planned]
-    ├── dashboard/                # Daily overview, customizable metric pillars, trend charts
-    ├── ai-coach/                 # Google Health-inspired conversational insights & daily briefings
-    └── connections/              # UI for managing wearable connections, API keys, and sync status
+├── feature/                      # [Planned]
+│   ├── dashboard/                # Daily overview, customizable metric pillars, trend charts
+│   ├── ai-coach/                 # Google Health-inspired conversational insights & daily briefings
+│   ├── challenges/               # Friend challenges, visual leaderboards, invite QR/links, progress share cards
+│   └── connections/              # UI for managing wearable connections, API keys, and sync status
+└── backend/                      # [Planned — outside Gradle Android/iOS module graph]
+    └── challenge-hub/            # Optional self-hostable Cloudflare Workers + D1 relay (REST JSON, optional E2EE)
 ```
 
 ### Build Toolchain
@@ -162,7 +169,31 @@ To deliver Google Health-style conversational interactions while keeping data pr
 
 ---
 
-## 6. Build, Signing & Distribution Strategy (Android & iOS)
+## 6. Friend Challenges & Optional Sync Hub (`:feature:challenges`)
+
+To support friendly competitions and visual leaderboards without centralizing personal health databases or wearable credentials, **Friend Challenges** follow a strictly opt-in, "Bring-Your-Own-Hub" design:
+
+### Strict Privacy & Data Boundary
+- Raw biometrics, `.FIT` files, and wearable API keys stay strictly on-device in local SQLite (`:core:database`) and encrypted storage (`:core:security`).
+- Only minimal, opt-in challenge score summaries leave the device (e.g., `challengeId`, `memberId`, `date`, metric value or personal-baseline %, and wearable source badge).
+- **Optional Client-Side E2EE**: Challenge payloads can be encrypted client-side with a shared challenge key exchanged inside the invite link or QR code so even the relay database stores only ciphertext.
+- **Accountless Device Identity**: Each device generates a local signing keypair stored in `SecretStore` (Android Keystore / iOS Keychain) instead of requiring email/password accounts or OAuth logins.
+
+### Pluggable Transport Contract (`ChallengeTransport`)
+- Defined in `:core:domain` alongside `HealthConnection` and `AiInsightProvider`, while challenge rules, scoring logic, and cached leaderboard standings live locally in `:core:database` (SQLDelight) so the UI and Demo Data Mode work offline.
+- **Primary Transport — BYO Cloudflare Workers + D1 Hub (`backend/challenge-hub/`)**: A `commonMain` Ktor HTTPS client communicating with a lightweight, self-hostable Cloudflare Worker + D1 SQLite relay deployed on any friend's free Cloudflare account (`100,000` Worker requests/day, D1 `5M` rows read/day, `100,000` rows written/day, `5 GB` storage, and no inactivity pausing). Plain HTTPS via Ktor avoids native Firebase/CloudKit SDKs, `google-services.json` / `GoogleService-Info.plist` files, and per-developer iOS Bundle ID conflicts.
+- **Export & Share Cards**: Visual progress/standings share cards and signed snapshot codes that can be dropped directly into group chats (iMessage, WhatsApp, Discord).
+
+### Cross-Wearable Fairness & Trust Model
+- Challenges target **Tier 1 universal metrics** (Steps, Active Minutes, Distance, Workout Count, Sleep Duration) and **personal-baseline-normalized goals** (e.g., days hitting ≥ 100% of a user's own 30-day rolling baseline) so Garmin, Apple Watch, Polar, and Fitbit users compete fairly without comparing proprietary Tier 2 scores.
+- Designed for trusted friend groups using an honor system + wearable source badge rather than uploading wearable credentials to a server for anti-cheat verification.
+
+### Sync Lifecycle (Free iOS Personal Team Compatible)
+- Uses **pull-on-open / foreground sync** paired with optional **local on-device notifications**, keeping both Android and free iOS Personal Team builds at `$0` without requiring paid Apple Developer Program APNs push notifications.
+
+---
+
+## 7. Build, Signing & Distribution Strategy (Android & iOS)
 
 Because this is a private-first project shared among technical friends rather than a public store release:
 - **Android**: Signed `.apk` builds published to GitHub Releases (`.github/workflows/release.yml`) and updated in place directly from the app's built-in **Check for Updates** card (`GitHubReleaseAppUpdater` + `FileProvider`) for `$0`. See [`docs/DISTRIBUTION.md`](DISTRIBUTION.md) for signing setup, in-place update invariants, and the 2026–2027 Android Developer Verification guidance.
@@ -172,13 +203,13 @@ Because this is a private-first project shared among technical friends rather th
 
 ---
 
-## 7. CI Quality Gates, Linters & Validators
+## 8. CI Quality Gates, Linters & Validators
 
 **Health-is-Wealth** enforces code quality, architectural boundaries, and public-repo privacy hygiene through automated GitHub Actions checks that scale with the codebase.
 
 ### Active Repo-Level Checks (`.github/workflows/repo-checks.yml` & `.editorconfig`)
 - **Secret Scanning (`gitleaks/gitleaks-action`, SHA-pinned)**: Scans commit history and pull requests to prevent accidental leaks of API keys, OAuth tokens, or private keys (paired with GitHub native Secret Scanning + Push Protection).
-- **Sensitive & Personal-Data File Guard (`.github/scripts/check-sensitive-files.sh`)**: Blocks tracked keystores/keys (`*.keystore`, `*.jks`, `*.p12`, `*.pfx`, `*.pem`, `*.key`, `*.p8`, `*.mobileprovision`, `keystore.properties`, `*.secrets.properties`), local/credential configs (`local.properties`, `Local.xcconfig`, `google-services.json`, `GoogleService-Info.plist`, `*service-account*.json`, `.env*` except `.env.example`/`.env.sample`/`.env.template`), and raw `*.fit`/`*.gpx`/`*.tcx`/`*.csv` exports or SQLite databases (`*.db`/`*.sqlite`/`*.sqlite3`) outside synthetic test/fixtures directories (`src/test/`, `src/commonTest/`, `src/androidTest/`, `src/androidUnitTest/`, `src/iosTest/`, `src/jvmTest/`, or `fixtures/`).
+- **Sensitive & Personal-Data File Guard (`.github/scripts/check-sensitive-files.sh`)**: Blocks tracked keystores/keys (`*.keystore`, `*.jks`, `*.p12`, `*.pfx`, `*.pem`, `*.key`, `*.p8`, `*.mobileprovision`, `keystore.properties`, `*.secrets.properties`), local/credential configs (`local.properties`, `Local.xcconfig`, `google-services.json`, `GoogleService-Info.plist`, `*service-account*.json`, `.env*` except `.env.example`/`.env.sample`/`.env.template`, and Cloudflare Wrangler local secret/config files `.dev.vars*` except `.dev.vars.example`/`.dev.vars.sample`/`.dev.vars.template`, `wrangler.local.*`, and `.wrangler/`), and raw `*.fit`/`*.gpx`/`*.tcx`/`*.csv` exports or SQLite databases (`*.db`/`*.sqlite`/`*.sqlite3`) outside synthetic test/fixtures directories (`src/test/`, `src/commonTest/`, `src/androidTest/`, `src/androidUnitTest/`, `src/iosTest/`, `src/jvmTest/`, or `fixtures/`).
 - **Workflow & Script Linting (`rhysd/actionlint:1.7.12` + `shellcheck`)**: Validates GitHub Actions YAML syntax, expressions, runner labels, and all shell scripts (`.github/scripts/*.sh`, `iosApp/scripts/*.sh`, `.agents/setup.sh`).
 - **Supply-Chain Pinning**: GitHub Actions are pinned to full 40-character commit SHAs, downloaded linter binaries (`ktlint`, `detekt-cli`, `portable_swiftlint.zip`, `actionlint`) are SHA-256 verified before execution, and `gradle/wrapper/gradle-wrapper.properties` pins `distributionSha256Sum` alongside `gradle/actions/wrapper-validation`.
 - **Shared Formatting Baseline (`.editorconfig`)**: Establishes consistent line endings, indentation, Kotlin line length (`120`), `ktlint_code_style = android_studio`, and Compose PascalCase function naming (`ktlint_function_naming_ignore_when_annotated_with = Composable`).
@@ -208,6 +239,7 @@ Because this is a private-first project shared among technical friends rather th
 - **Dependency & Supply-Chain Checks**: Grouped Dependabot updates and dependency boundary/vulnerability checks (`dependency-guard` / GitHub dependency submission).
 - **Release Hardening Checks**: Manifest security assertions (`allowBackup="false"`, `dataExtractionRules`, cleartext traffic disabled) and APK size tracking alongside R8 verification (`assembleRelease`).
 - **Compose UI Snapshot Tests** (optional, as `:core:designsystem` matures): JVM-based screenshot regression tests (Paparazzi or Roborazzi) without emulator overhead.
+- **Friend Challenges & Hub Validators** (when Milestone 5 lands): Konsist guards ensuring `:feature:challenges` only serializes/transmits allowlisted challenge aggregate models (never raw biometrics or wearable tokens) and stores hub URLs/device keys exclusively in `SecretStore`, plus a path-scoped Cloudflare Worker CI workflow running typecheck, lint, and D1 schema/unit tests for `backend/challenge-hub/`.
 
 ### Architecture-to-CI Governance
 Per [`AGENTS.md`](../AGENTS.md) (Rule 9), whenever an architectural boundary, module, schema, integration contract, build/release pipeline, or security/privacy constraint is introduced or changed, contributors and agents must evaluate whether a corresponding GitHub Actions check or automated validator should be added or updated.

@@ -40,7 +40,7 @@ android {
 
     defaultConfig {
         applicationId = "io.github.jameslac.healthiswealth"
-        minSdk = 26
+        minSdk = 31
         targetSdk = 36
         versionCode = appVersionCode
         versionName = appVersionName

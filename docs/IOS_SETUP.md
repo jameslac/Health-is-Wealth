@@ -7,7 +7,7 @@ This guide walks through installing and updating **Health is Wealth** on a physi
 ## 1. Prerequisites (Mac)
 
 - **Mac** with **Xcode** installed (free from the Mac App Store).
-- **JDK 17** (required by the Gradle build phase that compiles the shared Kotlin Multiplatform framework):
+- **JDK 17** (required by the Gradle build phase that compiles the shared Kotlin Multiplatform framework; Xcode and `deploy-ios.sh` auto-detect Homebrew `openjdk@17` or any JDK 17 registered with `/usr/libexec/java_home -v 17`):
   ```bash
   brew install openjdk@17
   ```
@@ -50,10 +50,10 @@ This guide walks through installing and updating **Health is Wealth** on a physi
 
 ## 4. How Updates & the 7-Day Free Limit Work
 
-- **7-day certificate expiration**: Apps signed with a free Personal Team expire after **7 days**. On day 8 the app refuses to open until re-signed (**local health data is preserved**, not wiped). Re-installing over the existing app with the same `BUNDLE_ID` and Personal Team resets the 7-day timer and applies any new code updates at the same time.
+- **7-day certificate expiration**: Apps signed with a free Personal Team expire after **7 days**. On day 8 the app refuses to open until re-signed (**local health data is preserved** as long as you re-install in place without deleting the app; once Milestone 2 lands, export regular encrypted local backups as well). Re-installing over the existing app with the same `BUNDLE_ID` and Personal Team resets the 7-day timer and applies any new code updates at the same time.
 - **Manual Wi-Fi update**: On the same Wi-Fi network as your iPhone, run `git pull` and click **Run (▶)** in Xcode (no cable needed), or run `./iosApp/scripts/deploy-ios.sh`.
-- **3-app limit**: Free Personal Team accounts allow up to **3** sideloaded Xcode apps installed simultaneously on one iPhone.
-- **What works on `$0` vs `$99/yr`**: Foreground Apple Health (HealthKit) reads, Garmin/Polar HTTPS APIs, and local AI coaching all work on a free Personal Team. **TestFlight** remote updates (90-day builds, no Mac required every 7 days) and **HealthKit Background Delivery** require a paid `$99/yr` Apple Developer Program account.
+- **Free Personal Team limits**: Up to **3** sideloaded Xcode apps installed simultaneously per iPhone, up to **3** registered personal devices, and up to **10** App IDs per rolling 7-day window.
+- **What works on `$0` vs `$99/yr`**: Foreground Apple Health (HealthKit) reads, local notifications, Garmin/Polar/Challenge Hub HTTPS APIs, and BYOK AI coaching all work on a free Personal Team. **TestFlight** remote updates (90-day builds, no Mac required every 7 days), **APNs remote push notifications**, and **HealthKit Background Delivery** require a paid `$99/yr` Apple Developer Program account.
 
 ---
 
@@ -106,4 +106,4 @@ You can use [`iosApp/scripts/deploy-ios.sh`](../iosApp/scripts/deploy-ios.sh) to
    ```
    *(To stop it later: `launchctl bootout "gui/$(id -u)" ~/Library/LaunchAgents/com.healthiswealth.ios-refresh.plist`.)*
 
-   **Caveats**: Your Mac must be awake and on the same Wi-Fi network as your iPhone at least once every 7 days, and after an iPhone reboot you must unlock the phone once before `devicectl` can reach it wirelessly.
+   **Caveats**: Your Mac must be awake and on the same Wi-Fi network as your iPhone at least once every 7 days; after an iPhone reboot you must unlock the phone once before `devicectl` can reach it wirelessly; and every few weeks Xcode's Apple Account session may expire (`session has expired` in `/tmp/healthiswealth-ios-refresh.log`), requiring a quick 2FA sign-in refresh under **Xcode → Settings → Accounts**.

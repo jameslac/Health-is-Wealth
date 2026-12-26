@@ -7,9 +7,10 @@ This document defines the architectural principles, codebase structure, and coll
 ## 1. Project Vision
 
 **Health-is-Wealth** is a local-first, privacy-centric mobile health & performance application (Android & iOS) that combines:
-- **Rich, pluggable wearable integrations** (starting with Garmin via the official Garmin Connect Personal API + fallback adapters, Polar via the official AccessLink API, Apple Health via HealthKit, and extensible to Fitbit / Android Health Connect).
+- **Rich, pluggable wearable integrations** (starting with Garmin via the official Garmin Connect Personal API, Polar via the official AccessLink API, Apple Health via HealthKit, and extensible to Fitbit / Android Health Connect).
 - **Actionable visual design & daily synthesis** inspired by the best elements of modern fitness platforms (Whoop, Garmin, Polar, Fitbit) without being locked into any single vendor's rigid terminology.
 - **Conversational AI coaching & insights** inspired by Google Health, powered by the user's own AI keys (BYOK) or on-device models over their local health database.
+- **Optional privacy-preserving Friend Challenges & visual leaderboards**, keeping raw biometrics 100% on-device while syncing minimal opt-in (or E2EE) challenge progress through a self-hostable Bring-Your-Own-Hub relay.
 
 ---
 
@@ -28,7 +29,7 @@ This document defines the architectural principles, codebase structure, and coll
    - Structure code so another technical contributor (e.g., a friend adding a Polar, Fitbit, Apple Health, or Health Connect integration) can understand the contracts and add a new data source or UI card without modifying core plumbing.
 5. **Local-First & Zero Credential Liability**:
    - All user health data lives locally on the device (SQLite via SQLDelight).
-   - All API keys and tokens (Garmin Personal API key, Polar OAuth tokens, Gemini API key) live strictly in hardware-backed encrypted device storage (**Android Keystore** on Android, **iOS Keychain** on iOS). Never hardcode secrets or log sensitive payloads.
+   - All API keys and tokens (Garmin Personal API key & cached JWTs, Polar OAuth tokens, Gemini API key, Challenge device signing keys) live strictly in hardware-backed encrypted device storage (**Android Keystore** via DataStore + Google Tink on Android, **iOS Keychain** on iOS). Never hardcode secrets or log sensitive payloads.
 6. **Public Repository Hygiene**:
    - Treat this repository as **public at all times**. Never commit, push, or deploy anything sensitive—including API keys, OAuth tokens, signing keystores, local Xcode signing overrides (e.g., `Local.xcconfig`), `local.properties` / `.env` files, personal health exports (e.g., real `.FIT` files or JSON dumps), PII, or private/internal endpoints.
    - Use strictly synthetic or anonymized fixtures for tests and examples, and ensure sensitive local files are covered by `.gitignore` before committing.
@@ -45,10 +46,10 @@ This document defines the architectural principles, codebase structure, and coll
 
 ## 3. Tech Stack & Architecture Principles
 
-- **Platform**: **Kotlin Multiplatform (KMP) + Compose Multiplatform**, targeting **Android and iOS** from a single Kotlin codebase.
+- **Platform**: **Kotlin Multiplatform (KMP) + Compose Multiplatform**, targeting **Android (`minSdk = 31`) and iOS** from a single Kotlin codebase.
 - **Shared Core & Thin Platform Wrappers**:
-  - Keep `core:domain`, `core:data`, shared networking (`Ktor`), local SQLite persistence, scoring calculators, and shared Compose UI in `commonMain`.
-  - Isolate OS-specific APIs behind small `expect` / `actual` wrappers in `androidMain` and `iosMain` (e.g., Android Keystore vs. iOS Keychain, Android Health Connect vs. Apple HealthKit).
+  - Keep `core:domain`, `core:data`, `core:network` (`Ktor`), `core:database` (`SQLDelight`), `core:designsystem`, scoring calculators, and shared Compose UI in `commonMain`.
+  - Isolate OS-specific APIs behind small `expect` / `actual` wrappers in `androidMain` and `iosMain` (e.g., `core:security` Android Keystore vs. iOS Keychain, Android Health Connect vs. Apple HealthKit).
 - **Pluggable Connection Architecture**:
   - Data sources (`integrations:garmin`, `integrations:polar`, `integrations:apple-health`, `integrations:fitbit`, `integrations:health-connect`) implement standardized `HealthConnection` contracts.
   - Connections normalize vendor-specific payloads into our **Two-Tier Canonical Domain Model** (Raw Biometrics + Provider/Synthesized Signals).

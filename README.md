@@ -1,10 +1,10 @@
 # Health-is-Wealth
 
-A local-first, privacy-centric mobile health and performance app (**Android & iOS** via Kotlin Multiplatform + Compose Multiplatform) combining pluggable wearable integrations, clear daily synthesis, and Bring-Your-Own-Key (BYOK) AI coaching.
+A local-first, privacy-centric mobile health and performance app (**Android & iOS** via Kotlin Multiplatform + Compose Multiplatform) combining pluggable wearable integrations, clear daily synthesis, Bring-Your-Own-Key (BYOK) AI coaching, and optional privacy-preserving Friend Challenges.
 
 ## Current Project Layout
 
-- `:androidApp` — Thin Android application wrapper (`com.android.application`, `io.github.jameslac.healthiswealth`, `MainActivity`, manifest, resources, signing, R8, GitHub Releases updater).
+- `:androidApp` — Thin Android application wrapper (`com.android.application`, `io.github.jameslac.healthiswealth`, `minSdk = 31`, `MainActivity`, manifest, resources, signing, R8, GitHub Releases updater).
 - `:composeApp` — Shared Compose Multiplatform KMP library (`commonMain`) and iOS `ComposeUIViewController` (`iosMain`) exporting the static `ComposeApp` framework, currently displaying build and update metadata (`App`).
 - `iosApp/` — Thin SwiftUI/Xcode host app embedding the compiled `ComposeApp` framework for iPhone & iOS Simulator.
 - `:core:domain` — Pure KMP domain module (`AppBuildInfo` in `commonMain`) targeting JVM/Android and iOS (`iosArm64`, `iosSimulatorArm64`) with zero UI or OS framework dependencies.
@@ -15,7 +15,7 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full KMP architecture
 
 ### Prerequisites
 - **JDK 17**
-- **Android Studio / Android SDK Platform 37.2** (Build Tools `37.0.0`)
+- **Android Studio / Android SDK Platform 37.2** (Build Tools `37.0.0`, targeting Android 12+ / `minSdk = 31`)
 - **Xcode** (macOS only, for compiling iOS Kotlin targets)
 - Gradle is managed automatically via the committed `./gradlew` wrapper (see `gradle/wrapper/gradle-wrapper.properties`).
 
@@ -48,8 +48,8 @@ xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
 ## CI Checks & Phone Updates
 
 - **PR Checks**:
-  - [`.github/workflows/android-ci.yml`](.github/workflows/android-ci.yml) runs Android unit tests, Android Lint, debug/release APK builds, and macOS iOS Kotlin target compilation/tests.
-  - [`.github/workflows/ios-quality.yml`](.github/workflows/ios-quality.yml) runs SwiftLint and unsigned iOS Simulator `xcodebuild` when `iosApp/` changes.
+  - [`.github/workflows/android-ci.yml`](.github/workflows/android-ci.yml) runs Android unit tests, Android Lint, debug/release APK builds, and macOS iOS Kotlin target compilation/tests on code and build changes.
+  - [`.github/workflows/ios-quality.yml`](.github/workflows/ios-quality.yml) runs SwiftLint (fast-fail) and unsigned iOS Simulator `xcodebuild` in a single macOS job when `iosApp/` changes.
   - [`.github/workflows/kotlin-quality.yml`](.github/workflows/kotlin-quality.yml) runs `ktlint` and `detekt`.
   - [`.github/workflows/repo-checks.yml`](.github/workflows/repo-checks.yml) runs Gitleaks, sensitive-file checks, `actionlint`, and `shellcheck`.
 - **Android Installation & Updates**: [`.github/workflows/release.yml`](.github/workflows/release.yml) builds signed release APKs and AABs on `vX.Y.Z` tags or manual dispatch, and the Android app includes a built-in **Check for Updates** button backed by GitHub Releases. See [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) for setup instructions.

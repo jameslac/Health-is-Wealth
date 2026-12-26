@@ -4,9 +4,12 @@
 
 **Health-is-Wealth** is designed as a **local-first, Bring-Your-Own-Key (BYOK)** mobile application:
 
-- All user health data stays locally on the device (no centralized Health-is-Wealth backend stores user credentials or health records).
-- API keys and OAuth tokens are stored strictly in hardware-backed encrypted OS storage (**Android Keystore** / **iOS Keychain**).
-- Cloud backups and device-to-device transfers are disabled by default (`android:allowBackup="false"`, `data_extraction_rules.xml`, and `backup_rules.xml`).
+- All raw user health records stay locally on the device in SQLite (no centralized Health-is-Wealth backend stores user credentials or raw health data).
+- API keys, OAuth tokens, and Challenge device signing keys are stored strictly in hardware-backed encrypted OS storage (**Android Keystore** via DataStore + Google Tink / **iOS Keychain**).
+- OS cloud backups and device-to-device transfers are disabled by default (`android:allowBackup="false"`, `data_extraction_rules.xml`, and `backup_rules.xml`); data portability across devices uses user-initiated, passphrase-encrypted local backup archives.
+- Outbound network sharing is strictly opt-in and transparent:
+  - **BYOK AI Coach** sends only user-previewable, category-toggleable context summaries directly to the user's configured AI provider.
+  - **Friend Challenges (BYO Hub)** sends only minimal daily challenge progress scores (optionally client-side E2EE) to a user-configured self-hosted relay—never raw biometrics or wearable tokens.
 - Signed Android APKs published via GitHub Releases include `SHA256SUMS.txt` and GitHub Actions build provenance attestations (`gh attestation verify <apk> --repo jameslac/Health-is-Wealth`).
 
 ## Supported Versions

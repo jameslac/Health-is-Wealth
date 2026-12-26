@@ -71,8 +71,15 @@ while [ "$#" -gt 0 ]; do
 done
 
 export PATH="/opt/homebrew/opt/openjdk@17/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
-if [ -z "${JAVA_HOME:-}" ] && [ -d "/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home" ]; then
-  export JAVA_HOME="/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home"
+if [ -z "${JAVA_HOME:-}" ]; then
+  if [ -d "/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home" ]; then
+    export JAVA_HOME="/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home"
+  elif [ -x "/usr/libexec/java_home" ]; then
+    resolved_java_home="$(/usr/libexec/java_home -v 17 2>/dev/null || true)"
+    if [ -n "$resolved_java_home" ]; then
+      export JAVA_HOME="$resolved_java_home"
+    fi
+  fi
 fi
 
 if [ "$LIST_DEVICES" -eq 1 ]; then

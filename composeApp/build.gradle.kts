@@ -15,7 +15,7 @@ kotlin {
                 minorApiLevel = 2
             }
         }
-        minSdk = 26
+        minSdk = 31
 
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)

@@ -1,12 +1,12 @@
 # Contributing to Health-is-Wealth
 
-Thank you for contributing! Before opening a pull request, please review [`AGENTS.md`](AGENTS.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+Thank you for contributing! Before opening a pull request, please review [`AGENTS.md`](AGENTS.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), and [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Ground Rules
 
 1. **Branch & PR workflow**: Never push directly to `main`. Create a descriptive branch off `main` and open a pull request.
 2. **Public repository hygiene**: Never commit API keys, OAuth tokens, signing keystores (`*.jks`, `*.keystore`, `*.p12`, `*.p8`, `*.mobileprovision`), local config overrides (`local.properties`, `Local.xcconfig`, `.env`), local SQLite databases, or real personal health exports (`*.fit`, `*.gpx`, `*.tcx`, `*.csv`). Use strictly synthetic fixtures inside test directories (`src/commonTest/`, `src/androidUnitTest/`, `src/iosTest/`, or `fixtures/`).
-3. **Architecture & CI governance**: Keep `core:domain` free of Android/iOS platform dependencies, isolate OS APIs behind `expect`/`actual`, and evaluate whether new architectural boundaries or security constraints warrant a new CI check (see `AGENTS.md` Rule 9).
+3. **Architecture, docs & CI governance**: Keep `core:domain` free of Android/iOS platform dependencies, isolate OS APIs behind `expect`/`actual`, update `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, and affected companion docs alongside changes, and evaluate whether new architectural boundaries or security constraints warrant a new CI check (see `AGENTS.md` Rules 3 & 9).
 
 ## Local Verification
 

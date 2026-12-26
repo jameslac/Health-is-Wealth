@@ -12,5 +12,5 @@
 ## Public Repo Hygiene & Governance Checklist
 
 - [ ] No secrets, tokens, signing files, `Local.xcconfig`, `local.properties`, PII, or real health exports are included.
-- [ ] [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) is updated if architecture, modules, or CI checks changed.
+- [ ] [`docs/ROADMAP.md`](docs/ROADMAP.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), and affected companion docs (`README.md`, `SECURITY.md`, setup/distribution guides) are updated as needed.
 - [ ] Evaluated whether a new CI check or validator is needed (`AGENTS.md` Rule 9) — or noted below why none is needed.

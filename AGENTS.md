@@ -21,9 +21,9 @@ This document defines the architectural principles, codebase structure, and coll
 2. **Double-Check Research & Verify Current Information**:
    - Never rely solely on memory or outdated assumptions when stating platform limitations, OS entitlements, SDK capabilities, or third-party API rules.
    - Always verify against current official documentation and up-to-date sources before making architectural claims, and use verified findings to challenge what we are building.
-3. **Keep Documentation Current**:
-   - Maintain [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) as the living blueprint of how the system is designed and structured.
-   - Focus documentation on **how the system is designed and planned**, rather than maintaining historical decision logs.
+3. **Keep Roadmap & Documentation Current**:
+   - Always evaluate and update [`docs/ROADMAP.md`](docs/ROADMAP.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), and affected companion docs ([`README.md`](README.md), [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md), [`docs/IOS_SETUP.md`](docs/IOS_SETUP.md), [`SECURITY.md`](SECURITY.md), [`CONTRIBUTING.md`](CONTRIBUTING.md)) alongside any code, module, build/CI, security, architectural, or GitHub issue/milestone change—following the [`docs-and-roadmap-sync`](.agents/skills/docs-and-roadmap-sync/SKILL.md) workspace skill.
+   - Focus documentation on **how the system is currently designed and planned**, rather than maintaining historical decision logs.
 4. **Write Contributor-Friendly Code**:
    - Structure code so another technical contributor (e.g., a friend adding a Polar, Fitbit, Apple Health, or Health Connect integration) can understand the contracts and add a new data source or UI card without modifying core plumbing.
 5. **Local-First & Zero Credential Liability**:
@@ -39,7 +39,7 @@ This document defines the architectural principles, codebase structure, and coll
    - Whenever you update logic or push new commits to an open PR branch, always realign the PR description (`gh pr edit --body ...`) so it reflects the **current cumulative changes** on the branch rather than leaving stale first-pass notes or superseded assumptions.
 9. **Evaluate CI Checks on Every Architecture Change**:
    - Whenever introducing or changing an architectural boundary, module, data store/schema, wearable integration contract, build/release pipeline, or security/privacy constraint, explicitly evaluate whether a new GitHub Actions check or automated validator (e.g., linter rule, static analysis check, Konsist architecture test, SQLDelight schema/migration check, dependency boundary check, or repo hygiene guard) should be added or updated.
-   - Either implement the check alongside the change and update [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), or explicitly note in the PR summary why no new CI check is needed.
+   - Either implement the check alongside the change and update [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/ROADMAP.md`](docs/ROADMAP.md), or explicitly note in the PR summary why no new CI check is needed.
 
 ---
 

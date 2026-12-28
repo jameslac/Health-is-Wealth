@@ -12,8 +12,10 @@ JDK17_HOME="/usr/lib/jvm/java-17-openjdk-${ARCH}"
 
 KTLINT_VERSION="1.5.0"
 KTLINT_SHA256="a16be01dcc480aab2f55f444b620142152f66e31564b3b9376506d624c28a2ad"
-DETEKT_VERSION="1.23.8"
-DETEKT_SHA256="ff9f9258879ff2ec4349114740221498afec46a85cf6302c9f80b06eb4429501"
+DETEKT_VERSION="2.0.0-alpha.8"
+DETEKT_SHA256="4d8af2c82dfd6931df77a45e5156a07b7c875e7c7751046eaa79a349be21c6b6"
+COMPOSE_RULES_VERSION="0.7.0"
+COMPOSE_RULES_DETEKT_SHA256="b58937bdf1028f3e6969737499906bd5e6454fbfb58d7c02428eb158dca0f68d"
 ACTIONLINT_VERSION="1.7.12"
 ACTIONLINT_SHA256_AMD64="8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
 ACTIONLINT_SHA256_ARM64="325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6"
@@ -62,7 +64,7 @@ export ANDROID_HOME="${ANDROID_HOME:-/opt/android-sdk}"
 case ":$PATH:" in *":$JAVA_HOME/bin:"*) ;; *) export PATH="$JAVA_HOME/bin:$PATH" ;; esac
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac
 
-mkdir -p "$HOME/.local/bin" "$HOME/.local/share" "$HOME/.gradle/init.d"
+mkdir -p "$HOME/.local/bin" "$HOME/.local/share/detekt-plugins" "$HOME/.gradle/init.d"
 
 SDK_ROOT="$ANDROID_HOME"
 SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
@@ -105,6 +107,17 @@ if [ ! -x "$DETEKT_DIR/bin/detekt-cli" ] ||
   mv "$tmp_detekt/detekt-cli-${DETEKT_VERSION}" "$DETEKT_DIR"
   ln -sfn "$DETEKT_DIR/bin/detekt-cli" "$HOME/.local/bin/detekt-cli"
   rm -rf "$tmp_detekt"
+fi
+
+COMPOSE_PLUGIN_JAR="$HOME/.local/share/detekt-plugins/detekt-compose-${COMPOSE_RULES_VERSION}-slim.jar"
+if [ ! -f "$COMPOSE_PLUGIN_JAR" ] ||
+   ! printf '%s  %s\n' "$COMPOSE_RULES_DETEKT_SHA256" "$COMPOSE_PLUGIN_JAR" | sha256sum --check - >/dev/null 2>&1; then
+  echo "Installing detekt-compose ${COMPOSE_RULES_VERSION} plugin JAR..."
+  tmp_compose_jar="$(mktemp)"
+  curl -fsSL -o "$tmp_compose_jar" \
+    "https://github.com/mrmans0n/compose-rules/releases/download/v${COMPOSE_RULES_VERSION}/detekt-compose-${COMPOSE_RULES_VERSION}-slim.jar"
+  printf '%s  %s\n' "$COMPOSE_RULES_DETEKT_SHA256" "$tmp_compose_jar" | sha256sum --check -
+  mv "$tmp_compose_jar" "$COMPOSE_PLUGIN_JAR"
 fi
 
 if [ ! -x "$HOME/.local/bin/actionlint" ] ||
@@ -160,5 +173,5 @@ gradle.allprojects { proj ->
 EOF
 
 echo "Warming Gradle wrapper & unit test caches..."
-(cd "$REPO_ROOT" && ./gradlew :core:domain:jvmTest :androidApp:testDebugUnitTest --no-daemon)
+(cd "$REPO_ROOT" && ./gradlew :core:domain:jvmTest :core:designsystem:testAndroidHostTest :androidApp:testDebugUnitTest --no-daemon)
 echo "Environment setup complete."

@@ -70,7 +70,7 @@ Health-is-Wealth/
 ├── iosApp/                       # [Initialized] Thin Xcode project hosting the compiled KMP ComposeApp framework
 ├── core/
 │   ├── domain/                   # [Initialized] commonMain: Canonical models, time/provenance contracts, HealthConnection, scoring
-│   ├── designsystem/             # [Planned] Shared Compose theme, colorblind-safe tokens, tnum typography, accessible Canvas charts
+│   ├── designsystem/             # [Initialized] Shared Compose theme presets, colorblind-safe tokens, tnum typography, accessible UI primitives (charts in Step 5)
 │   ├── security/                 # [Planned] expect/actual SecretStore (DataStore + Tink / Android Keystore; iOS Keychain)
 │   ├── database/                 # [Planned] SQLDelight schemas (.sq/.sqm), generated queries, platform drivers, migration verification
 │   ├── network/                  # [Planned] Shared Ktor client (OkHttp / Darwin), serialization, error mapping, 429 rate-limit backoff
@@ -225,9 +225,9 @@ Because this is a private-first project shared among technical friends rather th
 
 #### Phase 1 — Kotlin Quality (`.github/workflows/kotlin-quality.yml`), KMP Build (`.github/workflows/android-ci.yml`) & Release (`.github/workflows/release.yml`)
 - **Kotlin Formatting (ktlint)**: Standalone ktlint CLI (pinned + SHA-256 verified) reading `.editorconfig` without Gradle plugin coupling.
-- **Static Analysis (detekt)**: Standalone detekt CLI (pinned + SHA-256 verified) over the whole repo with configuration in `config/detekt/detekt.yml`. Step 1 wires the SHA-256-verified `io.nlopez.compose.rules:detekt` plugin JAR via `--plugins` for Compose best practices (`ViewModelForwarding`, `RememberMissing`, `MutableStateAutoboxing`, Modifier ordering).
-- **Android Build, Test & Lint (`.github/workflows/android-ci.yml`, `android` job)**: Runs `./gradlew :core:domain:jvmTest :androidApp:testDebugUnitTest :androidApp:lintDebug :androidApp:assembleDebug :androidApp:assembleRelease` with zero signing secrets (skipping pure Markdown/docs-only commits via `paths-ignore`). Android manifest enforces `minSdk = 31`, `allowBackup="false"`, `usesCleartextTraffic="false"`, `data_extraction_rules.xml`, and `backup_rules.xml`.
-- **iOS Kotlin Targets (`.github/workflows/android-ci.yml`, `ios-kotlin` job on `macos-latest`)**: Runs `./gradlew :core:domain:iosSimulatorArm64Test :composeApp:compileKotlinIosArm64 :composeApp:compileKotlinIosSimulatorArm64 :composeApp:linkDebugFrameworkIosSimulatorArm64` (expanded with each new KMP module's `:iosSimulatorArm64Test` task as modules land).
+- **Static Analysis (detekt + Compose rules)**: Standalone detekt CLI (`2.0.0-alpha.8`, pinned + SHA-256 verified) over the whole repo with configuration in `config/detekt/detekt.yml` and the SHA-256-verified `io.nlopez.compose.rules` (`0.7.0`) plugin JAR loaded via `--plugins` for Compose best practices (`CompositionLocalAllowlist`, `ViewModelForwarding`, `RememberMissing`, `MutableStateAutoboxing`, `ModifierMissing`, `PreviewPublic`).
+- **Android Build, Test & Lint (`.github/workflows/android-ci.yml`, `android` job)**: Runs `./gradlew :core:domain:jvmTest :core:designsystem:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :androidApp:assembleDebug :androidApp:assembleRelease` with zero signing secrets (skipping pure Markdown/docs-only commits via `paths-ignore`). Android manifest enforces `minSdk = 31`, `allowBackup="false"`, `usesCleartextTraffic="false"`, `data_extraction_rules.xml`, and `backup_rules.xml`.
+- **iOS Kotlin Targets (`.github/workflows/android-ci.yml`, `ios-kotlin` job on `macos-latest`)**: Runs `./gradlew :core:domain:iosSimulatorArm64Test :core:designsystem:compileKotlinIosArm64 :core:designsystem:compileKotlinIosSimulatorArm64 :core:designsystem:iosSimulatorArm64Test :composeApp:compileKotlinIosArm64 :composeApp:compileKotlinIosSimulatorArm64 :composeApp:linkDebugFrameworkIosSimulatorArm64` (expanded with each new KMP module's `:iosSimulatorArm64Test` task as modules land).
 - **Signed Android Releases (`.github/workflows/release.yml`)**: Triggered on `vX.Y.Z` tags or manual `workflow_dispatch`, scoped to the protected `release` GitHub Actions Environment. Signs both APK (verified with `apksigner`, accompanied by `SHA256SUMS.txt` and `actions/attest-build-provenance`) and AAB.
 
 #### iOS Xcode Wrapper (`.github/workflows/ios-quality.yml`, active)
@@ -248,7 +248,7 @@ Because this is a private-first project shared among technical friends rather th
   - *Step 13 (`:feature:challenges`)*: Challenge privacy boundary (allowlisted aggregate/E2EE score payloads only; hub URLs and device keys strictly in `SecretStore`).
 - **SQLDelight Schema & Migration Validator** (Step 7, `:core:database`): tracked `.sq` schemas and `.sqm` migrations verified by `verifySqlDelightMigration` plus JVM/iOS SQLite migration tests.
 - **Dependency & Supply-Chain Checks** (Step 9): Grouped Dependabot updates and dependency boundary/vulnerability checks (`dependency-guard` / GitHub dependency submission).
-- **Compose UI Accessibility & Snapshot Tests** (Steps 1, 5): Semantic screen-reader assertions on custom `Canvas` charts and optional JVM screenshot regression tests (Roborazzi / Paparazzi).
+- **Compose Chart Accessibility & Snapshot Tests** (Step 5): Semantic screen-reader assertions on custom `Canvas` charts and optional JVM screenshot regression tests (Roborazzi / Paparazzi).
 - **Challenge Hub CI** (Step 14): Path-scoped Cloudflare Worker workflow (`.github/workflows/challenge-hub-ci.yml`) running TypeScript typecheck, lint, and D1 migration/unit tests for `backend/challenge-hub/`.
 
 ### Architecture-to-CI Governance

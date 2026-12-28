@@ -31,9 +31,10 @@ Check every row below against your changes (`git diff --name-status origin/main.
 1. **Inspect Scope & Issue State**:
    - Review changed files against `origin/main` and inspect related GitHub Issues/Milestones (`gh issue list -R jameslac/Health-is-Wealth --state all --limit 20`).
    - Follow the **Hybrid Tracking Workflow** in `docs/ROADMAP.md`: keep the full multi-milestone plan in `docs/ROADMAP.md`, and keep GitHub Issues focused on concrete PR-sized items for the **active milestone only**.
-2. **Apply Living-State Edits**:
+2. **Apply Living-State Edits & Sync Existing Issues**:
    - Edit affected docs to describe **how the system is currently built and planned**—do not append historical decision logs or dated changelog prose (`AGENTS.md` Rule 3).
    - When a planned module or CI validator lands, update **both** `docs/ROADMAP.md` (step/check status) and `docs/ARCHITECTURE.md` (`[Planned]` → `[Initialized]`, Phase 2 → Phase 1) in the same PR.
+   - Whenever a step in `docs/ROADMAP.md` is updated, split, or re-scoped and already has an existing tracked GitHub Issue, update that GitHub Issue's description/checklist (`gh issue edit <number> --body-file ...`) so the ticket stays aligned with `docs/ROADMAP.md`.
 3. **Evaluate CI Governance (`AGENTS.md` Rule 9)**:
    - Confirm whether any architectural, schema, module, build, or privacy change requires a new or updated CI check, and reflect that check in both `docs/ARCHITECTURE.md` (Section 8) and `docs/ROADMAP.md` (Section 4).
 

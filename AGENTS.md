@@ -22,8 +22,9 @@ This document defines the architectural principles, codebase structure, and coll
 2. **Double-Check Research & Verify Current Information**:
    - Never rely solely on memory or outdated assumptions when stating platform limitations, OS entitlements, SDK capabilities, or third-party API rules.
    - Always verify against current official documentation and up-to-date sources before making architectural claims, and use verified findings to challenge what we are building.
-3. **Keep Roadmap & Documentation Current**:
+3. **Keep Roadmap, Tracked Issues & Documentation Current**:
    - Always evaluate and update [`docs/ROADMAP.md`](docs/ROADMAP.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), and affected companion docs ([`README.md`](README.md), [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md), [`docs/IOS_SETUP.md`](docs/IOS_SETUP.md), [`SECURITY.md`](SECURITY.md), [`CONTRIBUTING.md`](CONTRIBUTING.md)) alongside any code, module, build/CI, security, architectural, or GitHub issue/milestone change—following the [`docs-and-roadmap-sync`](.agents/skills/docs-and-roadmap-sync/SKILL.md) workspace skill.
+   - Whenever updating or re-scoping a step in [`docs/ROADMAP.md`](docs/ROADMAP.md) that already has an existing tracked GitHub Issue, update that GitHub Issue (`gh issue edit`) as well so the issue tracker and roadmap never drift out of sync.
    - Focus documentation on **how the system is currently designed and planned**, rather than maintaining historical decision logs.
 4. **Write Contributor-Friendly Code**:
    - Structure code so another technical contributor (e.g., a friend adding a Polar, Fitbit, Apple Health, or Health Connect integration) can understand the contracts and add a new data source or UI card without modifying core plumbing.

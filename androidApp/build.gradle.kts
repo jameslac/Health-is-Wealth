@@ -30,6 +30,27 @@ val hasReleaseSigning =
         releaseKeyAlias != null &&
         releaseKeyPassword != null
 
+val previewKeystoreFile =
+    providers.environmentVariable("ANDROID_PREVIEW_KEYSTORE_FILE").orNull?.takeIf { it.isNotBlank() }
+val previewKeystorePassword =
+    providers.environmentVariable("ANDROID_PREVIEW_KEYSTORE_PASSWORD").orNull?.takeIf { it.isNotBlank() }
+val previewKeyAlias =
+    providers.environmentVariable("ANDROID_PREVIEW_KEY_ALIAS")
+        .orElse(providers.environmentVariable("ANDROID_PREVIEW_KEYSTORE_ALIAS"))
+        .orNull
+        ?.takeIf { it.isNotBlank() }
+val previewKeyPassword =
+    providers.environmentVariable("ANDROID_PREVIEW_KEY_PASSWORD")
+        .orElse(providers.environmentVariable("ANDROID_PREVIEW_KEYSTORE_KEY_PASSWORD"))
+        .orNull
+        ?.takeIf { it.isNotBlank() }
+
+val hasPreviewSigning =
+    previewKeystoreFile != null &&
+        previewKeystorePassword != null &&
+        previewKeyAlias != null &&
+        previewKeyPassword != null
+
 android {
     namespace = "io.github.jameslac.healthiswealth"
     compileSdk {
@@ -53,6 +74,14 @@ android {
     }
 
     signingConfigs {
+        if (hasPreviewSigning) {
+            create("preview") {
+                storeFile = file(previewKeystoreFile!!)
+                storePassword = previewKeystorePassword
+                keyAlias = previewKeyAlias
+                keyPassword = previewKeyPassword
+            }
+        }
         if (hasReleaseSigning) {
             create("release") {
                 storeFile = file(releaseKeystoreFile!!)
@@ -67,6 +96,9 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+            if (hasPreviewSigning) {
+                signingConfig = signingConfigs.getByName("preview")
+            }
         }
         release {
             isMinifyEnabled = true

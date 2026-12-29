@@ -48,11 +48,11 @@ xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
 ## CI Checks & Phone Updates
 
 - **PR Checks**:
-  - [`.github/workflows/android-ci.yml`](.github/workflows/android-ci.yml) runs Android unit tests, Android Lint, debug/release APK builds, and macOS iOS Kotlin target compilation/tests on code and build changes.
+  - [`.github/workflows/android-ci.yml`](.github/workflows/android-ci.yml) runs Android unit tests, Android Lint, debug/release APK builds, and macOS iOS Kotlin target compilation/tests on code and build changes—and on same-repo PRs publishes a rolling `pr-<number>` `--prerelease` with the unzipped `.debug` preview APK (auto-cleaned on PR close by [`.github/workflows/pr-preview-cleanup.yml`](.github/workflows/pr-preview-cleanup.yml)).
   - [`.github/workflows/ios-quality.yml`](.github/workflows/ios-quality.yml) runs SwiftLint (fast-fail) and unsigned iOS Simulator `xcodebuild` in a single macOS job when `iosApp/` changes.
   - [`.github/workflows/kotlin-quality.yml`](.github/workflows/kotlin-quality.yml) runs `ktlint` and `detekt`.
   - [`.github/workflows/repo-checks.yml`](.github/workflows/repo-checks.yml) runs Gitleaks, sensitive-file checks, `actionlint`, and `shellcheck`.
-- **Android Installation & Updates**: [`.github/workflows/release.yml`](.github/workflows/release.yml) builds signed release APKs and AABs on `vX.Y.Z` tags or manual dispatch, and the Android app includes a built-in **Check for Updates** button backed by GitHub Releases. See [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) for setup instructions.
+- **Android Installation & Updates**: [`.github/workflows/release.yml`](.github/workflows/release.yml) builds signed release APKs and AABs on `vX.Y.Z` tags or manual dispatch, and the Android app includes a built-in **App Updates** card with a **Stable** vs. **Preview (Open PRs)** channel toggle so you can update Stable in place or install any open PR's side-by-side `.debug` preview build directly inside the app. See [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) for setup instructions.
 - **iOS Installation & Updates**: See [`docs/IOS_SETUP.md`](docs/IOS_SETUP.md) for `$0` Personal Team iPhone installation and Wi-Fi update instructions.
 
 ## Security, Contributing & License

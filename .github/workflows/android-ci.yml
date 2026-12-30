@@ -31,12 +31,54 @@ jobs:
     name: Android Build, Test & Lint
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      is_same_repo_pr: ${{ steps.pr-context.outputs.is_same_repo_pr }}
+      preview_version_code: ${{ steps.pr-context.outputs.preview_version_code }}
+      preview_version_name: ${{ steps.pr-context.outputs.preview_version_name }}
+      preview_short_sha: ${{ steps.pr-context.outputs.preview_short_sha }}
+      preview_signed: ${{ steps.preview-keystore.outputs.preview_signed }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Configure PR preview build metadata
+        id: pr-context
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.actor != 'dependabot[bot]'
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          if [[ ! "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]] || [[ ! "$RUN_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Invalid PR_NUMBER ('$PR_NUMBER') or RUN_NUMBER ('$RUN_NUMBER')."
+            exit 1
+          fi
+
+          SHORT_SHA="${PR_HEAD_SHA:0:7}"
+          APP_VERSION_CODE="$RUN_NUMBER"
+          APP_VERSION_NAME="0.1.0-pr${PR_NUMBER}.${SHORT_SHA}"
+
+          {
+            echo "APP_VERSION_CODE=$APP_VERSION_CODE"
+            echo "APP_VERSION_NAME=$APP_VERSION_NAME"
+          } >> "$GITHUB_ENV"
+
+          {
+            echo "is_same_repo_pr=true"
+            echo "preview_version_code=$APP_VERSION_CODE"
+            echo "preview_version_name=${APP_VERSION_NAME}-debug"
+            echo "preview_short_sha=$SHORT_SHA"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Configured PR #$PR_NUMBER preview build: versionName=${APP_VERSION_NAME}-debug, versionCode=$APP_VERSION_CODE"
 
       - name: Set up JDK 17
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -57,14 +99,55 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
+      - name: Restore optional preview keystore into runner temp
+        id: preview-keystore
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.actor != 'dependabot[bot]'
+        env:
+          ANDROID_PREVIEW_KEYSTORE_BASE64: ${{ secrets.ANDROID_PREVIEW_KEYSTORE_BASE64 }}
+          ANDROID_PREVIEW_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_PREVIEW_KEYSTORE_PASSWORD }}
+          ANDROID_PREVIEW_KEY_ALIAS: ${{ secrets.ANDROID_PREVIEW_KEY_ALIAS }}
+          ANDROID_PREVIEW_KEY_PASSWORD: ${{ secrets.ANDROID_PREVIEW_KEY_PASSWORD }}
+        run: |
+          present=0
+          missing=()
+          if [ -n "${ANDROID_PREVIEW_KEYSTORE_BASE64:-}" ]; then present=$((present + 1)); else missing+=("ANDROID_PREVIEW_KEYSTORE_BASE64"); fi
+          if [ -n "${ANDROID_PREVIEW_KEYSTORE_PASSWORD:-}" ]; then present=$((present + 1)); else missing+=("ANDROID_PREVIEW_KEYSTORE_PASSWORD"); fi
+          if [ -n "${ANDROID_PREVIEW_KEY_ALIAS:-}" ]; then present=$((present + 1)); else missing+=("ANDROID_PREVIEW_KEY_ALIAS"); fi
+          if [ -n "${ANDROID_PREVIEW_KEY_PASSWORD:-}" ]; then present=$((present + 1)); else missing+=("ANDROID_PREVIEW_KEY_PASSWORD"); fi
+
+          if [ "$present" -eq 4 ]; then
+            KEYSTORE_PATH="$RUNNER_TEMP/preview-keystore.jks"
+            umask 077
+            printf '%s' "$ANDROID_PREVIEW_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_PATH"
+            echo "ANDROID_PREVIEW_KEYSTORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+            echo "preview_signed=true" >> "$GITHUB_OUTPUT"
+            echo "Restored dedicated ANDROID_PREVIEW_KEYSTORE for side-by-side .debug signing."
+          elif [ "$present" -eq 0 ]; then
+            echo "preview_signed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::ANDROID_PREVIEW_KEYSTORE_* secrets not set; signing debug APK with ephemeral debug key. Configure ANDROID_PREVIEW_* repository secrets (see docs/DISTRIBUTION.md) for persistent cross-run updates."
+          else
+            echo "::error::Partial ANDROID_PREVIEW_* secret configuration (missing: ${missing[*]}). Configure all four secrets or clear partial values."
+            exit 1
+          fi
+
       - name: Run unit tests
         run: ./gradlew :core:domain:jvmTest :core:designsystem:testAndroidHostTest :androidApp:testDebugUnitTest --stacktrace
 
       - name: Run Android Lint
         run: ./gradlew :androidApp:lintDebug --stacktrace
 
-      - name: Build Debug APK
-        run: ./gradlew :androidApp:assembleDebug --stacktrace
+      - name: Build & verify Debug APK
+        env:
+          ANDROID_PREVIEW_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_PREVIEW_KEYSTORE_PASSWORD }}
+          ANDROID_PREVIEW_KEY_ALIAS: ${{ secrets.ANDROID_PREVIEW_KEY_ALIAS }}
+          ANDROID_PREVIEW_KEY_PASSWORD: ${{ secrets.ANDROID_PREVIEW_KEY_PASSWORD }}
+        run: |
+          ./gradlew :androidApp:assembleDebug --stacktrace
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          "$SDK_ROOT/build-tools/37.0.0/apksigner" verify --verbose androidApp/build/outputs/apk/debug/androidApp-debug.apk
 
       - name: Build Release APK (unsigned R8 check)
         run: ./gradlew :androidApp:assembleRelease --stacktrace
@@ -84,6 +167,129 @@ jobs:
           path: androidApp/build/reports/lint-results-debug.html
           if-no-files-found: ignore
           retention-days: 7
+
+      - name: Remove temporary preview keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/preview-keystore.jks"
+
+  publish-pr-preview:
+    name: Publish PR Preview Release
+    needs: [android]
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]' &&
+      needs.android.outputs.is_same_repo_pr == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: read
+    concurrency:
+      group: pr-preview-release-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+
+    steps:
+      - name: Download Debug APK artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: health-is-wealth-debug-apk
+          path: ${{ runner.temp }}/pr-preview-artifact
+
+      - name: Publish or overwrite rolling pr-<number> prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PREVIEW_VERSION_CODE: ${{ needs.android.outputs.preview_version_code }}
+          PREVIEW_VERSION_NAME: ${{ needs.android.outputs.preview_version_name }}
+          PREVIEW_SHORT_SHA: ${{ needs.android.outputs.preview_short_sha }}
+          PREVIEW_SIGNED: ${{ needs.android.outputs.preview_signed }}
+        run: |
+          if [[ ! "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Invalid PR_NUMBER '$PR_NUMBER'."
+            exit 1
+          fi
+
+          PR_STATE="$(gh pr view "$PR_NUMBER" -R "$GITHUB_REPOSITORY" --json state --jq .state)"
+          if [ "$PR_STATE" != "OPEN" ]; then
+            echo "PR #$PR_NUMBER is currently '$PR_STATE'; skipping preview release publish."
+            exit 0
+          fi
+
+          SOURCE_APK="$RUNNER_TEMP/pr-preview-artifact/androidApp-debug.apk"
+          if [ ! -f "$SOURCE_APK" ]; then
+            echo "::error::Expected downloaded debug APK at $SOURCE_APK"
+            exit 1
+          fi
+
+          TAG_NAME="pr-${PR_NUMBER}"
+          APK_ASSET_NAME="health-is-wealth-pr-${PR_NUMBER}-debug.apk"
+          STAGE_DIR="$RUNNER_TEMP/pr-preview-stage"
+          mkdir -p "$STAGE_DIR"
+          cp "$SOURCE_APK" "$STAGE_DIR/$APK_ASSET_NAME"
+          (cd "$STAGE_DIR" && sha256sum "$APK_ASSET_NAME" > "SHA256SUMS.txt")
+
+          # shellcheck disable=SC2016
+          if [ "$PREVIEW_SIGNED" = "true" ]; then
+            SIGNING_LABEL='Persistent preview keystore (`ANDROID_PREVIEW_KEYSTORE_*`)'
+          else
+            SIGNING_LABEL='Ephemeral runner debug keystore (`ANDROID_PREVIEW_KEYSTORE_*` not configured)'
+          fi
+
+          NOTES_FILE="$STAGE_DIR/release-notes.md"
+          # shellcheck disable=SC2016
+          {
+            printf 'Rolling Android PR Preview (`io.github.jameslac.healthiswealth.debug`) for #%s.\n' "$PR_NUMBER"
+            printf 'Installs side-by-side as **Health is Wealth (Debug)** without modifying your Stable app or local database.\n\n'
+            printf -- '- **Pull Request**: #%s\n' "$PR_NUMBER"
+            printf -- '- **Branch**: `%s`\n' "$PR_HEAD_REF"
+            printf -- '- **Commit**: `%s`\n' "$PREVIEW_SHORT_SHA"
+            printf -- '- **Version Name**: `%s`\n' "$PREVIEW_VERSION_NAME"
+            printf -- '- **Version Code**: `%s`\n' "$PREVIEW_VERSION_CODE"
+            printf -- '- **Signing**: %s\n\n' "$SIGNING_LABEL"
+            printf '<!-- hiw-preview-meta: pr=%s version_code=%s version_name=%s sha=%s -->\n' \
+              "$PR_NUMBER" "$PREVIEW_VERSION_CODE" "$PREVIEW_VERSION_NAME" "$PREVIEW_SHORT_SHA"
+          } > "$NOTES_FILE"
+
+          RELEASE_TITLE="PR #${PR_NUMBER}: ${PR_TITLE}"
+
+          if gh release view "$TAG_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG_NAME}" >/dev/null 2>&1; then
+              gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${TAG_NAME}" \
+                -f sha="$PR_HEAD_SHA" -F force=true >/dev/null
+            else
+              gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+                -f ref="refs/tags/${TAG_NAME}" -f sha="$PR_HEAD_SHA" >/dev/null
+            fi
+
+            gh release upload "$TAG_NAME" \
+              "$STAGE_DIR/$APK_ASSET_NAME" \
+              "$STAGE_DIR/SHA256SUMS.txt" \
+              --clobber \
+              -R "$GITHUB_REPOSITORY"
+
+            gh release edit "$TAG_NAME" \
+              -R "$GITHUB_REPOSITORY" \
+              --title "$RELEASE_TITLE" \
+              --notes-file "$NOTES_FILE" \
+              --prerelease \
+              --draft=false
+            echo "Updated rolling preview release $TAG_NAME (build $PREVIEW_VERSION_CODE)"
+          else
+            gh release create "$TAG_NAME" \
+              "$STAGE_DIR/$APK_ASSET_NAME" \
+              "$STAGE_DIR/SHA256SUMS.txt" \
+              -R "$GITHUB_REPOSITORY" \
+              --target "$PR_HEAD_SHA" \
+              --title "$RELEASE_TITLE" \
+              --notes-file "$NOTES_FILE" \
+              --prerelease \
+              --latest=false
+            echo "Created rolling preview release $TAG_NAME (build $PREVIEW_VERSION_CODE)"
+          fi
 
   ios-kotlin:
     name: iOS Kotlin Targets (Compile & Test)

@@ -10,7 +10,7 @@
 - Outbound network sharing is strictly opt-in and transparent:
   - **BYOK AI Coach** sends only user-previewable, category-toggleable context summaries directly to the user's configured AI provider.
   - **Friend Challenges (BYO Hub)** sends only minimal daily challenge progress scores (optionally client-side E2EE) to a user-configured self-hosted relay—never raw biometrics or wearable tokens.
-- Signed Android APKs published via GitHub Releases include `SHA256SUMS.txt` and GitHub Actions build provenance attestations (`gh attestation verify <apk> --repo jameslac/Health-is-Wealth`).
+- Signed Stable Android APKs (`vX.Y.Z`) published via GitHub Releases include `SHA256SUMS.txt` and GitHub Actions build provenance attestations (`gh attestation verify <apk> --repo jameslac/Health-is-Wealth`). Rolling PR preview `.debug` prereleases (`pr-<number>`) use a separate `io.github.jameslac.healthiswealth.debug` package ID and isolated `ANDROID_PREVIEW_KEYSTORE_*` signing key (never the production `release` environment key), include `SHA256SUMS.txt`, and are automatically deleted when the PR closes.
 
 ## Supported Versions
 

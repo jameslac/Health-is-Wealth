@@ -2,6 +2,7 @@ package io.github.jameslac.healthiswealth
 
 import androidx.compose.ui.window.ComposeUIViewController
 import io.github.jameslac.healthiswealth.core.domain.AppBuildInfo
+import io.github.jameslac.healthiswealth.di.DefaultAppContainer
 import platform.Foundation.NSBundle
 import platform.UIKit.UIViewController
 
@@ -17,15 +18,17 @@ fun mainViewController(): UIViewController {
     val versionCode = info?.get("CFBundleVersion")?.toString()?.toIntOrNull() ?: 1
     val bundleId = NSBundle.mainBundle.bundleIdentifier ?: "io.github.jameslac.healthiswealth"
 
+    val appContainer = DefaultAppContainer(
+        buildInfo = AppBuildInfo(
+            appName = appName,
+            versionName = versionName,
+            versionCode = versionCode,
+            buildType = "ios"
+        ),
+        applicationId = bundleId
+    )
+
     return ComposeUIViewController {
-        App(
-            buildInfo = AppBuildInfo(
-                appName = appName,
-                versionName = versionName,
-                versionCode = versionCode,
-                buildType = "ios"
-            ),
-            applicationId = bundleId
-        )
+        App(appContainer = appContainer)
     }
 }

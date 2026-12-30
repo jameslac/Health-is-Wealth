@@ -4,11 +4,11 @@ A local-first, privacy-centric mobile health and performance app (**Android & iO
 
 ## Current Project Layout
 
-- `:androidApp` — Thin Android application wrapper (`com.android.application`, `io.github.jameslac.healthiswealth`, `minSdk = 31`, `MainActivity`, manifest, resources, signing, R8, GitHub Releases updater).
-- `:composeApp` — Shared Compose Multiplatform KMP library (`commonMain`) and iOS `ComposeUIViewController` (`iosMain`) exporting the static `ComposeApp` framework, consuming `:core:designsystem` and `:core:domain`.
+- `:androidApp` — Thin Android application wrapper (`com.android.application`, `io.github.jameslac.healthiswealth`, `minSdk = 31`, `HealthIsWealthApplication`, `MainActivity`, manifest, resources, signing, R8, GitHub Releases updater).
+- `:composeApp` — Shared Compose Multiplatform KMP library (`commonMain`) and iOS `ComposeUIViewController` (`iosMain`) exporting the static `ComposeApp` framework, wiring `AppContainer` DI, Navigation 3 (`1.2.0`) polymorphic `@Serializable NavKey` per-tab back stacks, adaptive foldable `NavigationBar` (`< 600dp`) / `NavigationRail` (`>= 600dp`) shell, chromeless first-run `OnboardingScreen`, and `SettingsScreen`.
 - `iosApp/` — Thin SwiftUI/Xcode host app embedding the compiled `ComposeApp` framework for iPhone & iOS Simulator.
 - `:core:designsystem` — Shared Compose Multiplatform design system (`commonMain`) with switchable surface themes (`Slate`, `Midnight`, `Sage`), colorblind-safe health palettes (`Spectrum`, `Horizon`) paired with feature `helpText` and non-color cues, tabular-numeral (`tnum`) typography, foldable/adaptive layout containers (`AdaptivePageContainer`, `AdaptiveCardGrid`), and accessible UI primitives.
-- `:core:domain` — Pure KMP domain module (`AppBuildInfo` in `commonMain`) targeting JVM/Android and iOS (`iosArm64`, `iosSimulatorArm64`) with zero UI or OS framework dependencies.
+- `:core:domain` — Pure KMP domain module (`AppBuildInfo`, `AppUpdateInfo` in `commonMain`) targeting JVM/Android and iOS (`iosArm64`, `iosSimulatorArm64`) with zero UI or OS framework dependencies.
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full KMP architecture and planned integration/feature modules, [`docs/ROADMAP.md`](docs/ROADMAP.md) for the step-by-step build order and active milestone issues, and [`AGENTS.md`](AGENTS.md) for contributor and security rules.
 
@@ -23,8 +23,8 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full KMP architecture
 ### Build & Verify Locally
 
 ```bash
-# Run pure-Kotlin domain tests, design system contrast/token tests, and Android unit tests
-./gradlew :core:domain:jvmTest :core:designsystem:testAndroidHostTest :androidApp:testDebugUnitTest
+# Run pure-Kotlin domain tests, design system tests, composeApp navigation/serialization tests, and Android unit tests
+./gradlew :core:domain:jvmTest :core:designsystem:testAndroidHostTest :composeApp:testAndroidHostTest :androidApp:testDebugUnitTest
 
 # Run Android Lint checks
 ./gradlew :androidApp:lintDebug
@@ -42,6 +42,7 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full KMP architecture
   :core:designsystem:iosSimulatorArm64Test \
   :composeApp:compileKotlinIosArm64 \
   :composeApp:compileKotlinIosSimulatorArm64 \
+  :composeApp:iosSimulatorArm64Test \
   :composeApp:linkDebugFrameworkIosSimulatorArm64
 # macOS only: build the iOS Simulator app via Xcode (invokes Gradle for ComposeApp)
 cp iosApp/Configuration/Local.xcconfig.example iosApp/Configuration/Local.xcconfig

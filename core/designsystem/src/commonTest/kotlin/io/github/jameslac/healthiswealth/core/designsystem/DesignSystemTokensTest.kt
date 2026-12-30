@@ -7,6 +7,7 @@ import androidx.compose.ui.unit.dp
 import io.github.jameslac.healthiswealth.core.designsystem.component.HealthWindowWidthClass
 import io.github.jameslac.healthiswealth.core.designsystem.component.buildMetricSpeechSummary
 import io.github.jameslac.healthiswealth.core.designsystem.foundation.HealthCategory
+import io.github.jameslac.healthiswealth.core.designsystem.foundation.HealthIcons
 import io.github.jameslac.healthiswealth.core.designsystem.foundation.HealthStatus
 import io.github.jameslac.healthiswealth.core.designsystem.foundation.SleepStageType
 import io.github.jameslac.healthiswealth.core.designsystem.theme.AppThemeMode
@@ -193,6 +194,25 @@ class DesignSystemTokensTest {
             subtitle = "Garmin"
         )
         assertEquals("Overnight HRV: 64 ms. Status: Optimal. +6 ms vs 7d baseline. Garmin", summary)
+    }
+
+    @Test
+    fun navigationIconsBuildDistinct24DpVectors() {
+        val navIcons = listOf(
+            HealthIcons.NavToday,
+            HealthIcons.NavTrends,
+            HealthIcons.NavCoach,
+            HealthIcons.NavChallenges,
+            HealthIcons.NavSettings,
+            HealthIcons.ArrowBack,
+            HealthIcons.Wearable
+        )
+        assertEquals(navIcons.size, navIcons.map { it.name }.toSet().size)
+        for (icon in navIcons) {
+            assertEquals(24.dp, icon.defaultWidth)
+            assertEquals(24.dp, icon.defaultHeight)
+            assertTrue(icon.root.size > 0, "Expected non-empty vector root for ${icon.name}")
+        }
     }
 
     private fun assertContrastAtLeast(foreground: Color, background: Color, minimumRatio: Double, description: String) {

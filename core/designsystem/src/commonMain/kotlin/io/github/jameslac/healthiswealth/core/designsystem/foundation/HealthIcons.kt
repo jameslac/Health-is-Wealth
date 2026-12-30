@@ -175,11 +175,135 @@ object HealthIcons {
             lineTo(9.5f, 17.5f)
         }
     }
+
+    val ArrowBack: ImageVector by lazy {
+        strokeIcon(name = "ArrowBack") {
+            moveTo(19f, 12f)
+            horizontalLineTo(5f)
+            moveTo(11.5f, 5.5f)
+            lineTo(5f, 12f)
+            lineTo(11.5f, 18.5f)
+        }
+    }
+
+    val NavToday: ImageVector by lazy {
+        strokeIcon(name = "NavToday") {
+            // Top-left hero tile
+            roundedRectPath(left = 3.5f, top = 3.5f, right = 10.5f, bottom = 12.5f)
+            // Top-right tile
+            roundedRectPath(left = 13.5f, top = 3.5f, right = 20.5f, bottom = 9.5f)
+            // Bottom-left tile
+            roundedRectPath(left = 3.5f, top = 15.5f, right = 10.5f, bottom = 20.5f)
+            // Bottom-right tile
+            roundedRectPath(left = 13.5f, top = 12.5f, right = 20.5f, bottom = 20.5f)
+        }
+    }
+
+    val NavTrends: ImageVector by lazy {
+        strokeIcon(name = "NavTrends") {
+            // Ascending trend polyline
+            moveTo(3.5f, 17f)
+            lineTo(9f, 11.5f)
+            lineTo(13.2f, 15f)
+            lineTo(20.5f, 7f)
+            // Arrow head
+            moveTo(15.5f, 7f)
+            horizontalLineTo(20.5f)
+            verticalLineTo(12f)
+        }
+    }
+
+    val NavCoach: ImageVector by lazy {
+        strokeIcon(name = "NavCoach") {
+            // Four-point AI insight star
+            moveTo(12f, 3f)
+            curveTo(12.6f, 8.2f, 15.8f, 11.4f, 21f, 12f)
+            curveTo(15.8f, 12.6f, 12.6f, 15.8f, 12f, 21f)
+            curveTo(11.4f, 15.8f, 8.2f, 12.6f, 3f, 12f)
+            curveTo(8.2f, 11.4f, 11.4f, 8.2f, 12f, 3f)
+            close()
+        }
+    }
+
+    val NavChallenges: ImageVector by lazy {
+        strokeIcon(name = "NavChallenges") {
+            // Trophy bowl
+            moveTo(7f, 4f)
+            horizontalLineTo(17f)
+            verticalLineTo(9.5f)
+            curveTo(17f, 12.5f, 14.8f, 14.8f, 12f, 14.8f)
+            curveTo(9.2f, 14.8f, 7f, 12.5f, 7f, 9.5f)
+            close()
+            // Left handle
+            moveTo(7f, 6f)
+            horizontalLineTo(4.5f)
+            curveTo(3.7f, 6f, 3.5f, 9.8f, 6.8f, 10.8f)
+            // Right handle
+            moveTo(17f, 6f)
+            horizontalLineTo(19.5f)
+            curveTo(20.3f, 6f, 20.5f, 9.8f, 17.2f, 10.8f)
+            // Stem & podium base
+            moveTo(12f, 14.8f)
+            verticalLineTo(19.5f)
+            moveTo(8f, 19.5f)
+            horizontalLineTo(16f)
+        }
+    }
+
+    val NavSettings: ImageVector by lazy {
+        strokeIcon(name = "NavSettings") {
+            // Top slider track & knob
+            moveTo(4f, 7f)
+            horizontalLineTo(12f)
+            moveTo(16f, 7f)
+            horizontalLineTo(20f)
+            circlePath(cx = 14f, cy = 7f, r = 2f)
+            // Middle slider track & knob
+            moveTo(4f, 12f)
+            horizontalLineTo(8f)
+            moveTo(12f, 12f)
+            horizontalLineTo(20f)
+            circlePath(cx = 10f, cy = 12f, r = 2f)
+            // Bottom slider track & knob
+            moveTo(4f, 17f)
+            horizontalLineTo(13f)
+            moveTo(17f, 17f)
+            horizontalLineTo(20f)
+            circlePath(cx = 15f, cy = 17f, r = 2f)
+        }
+    }
+
+    val Wearable: ImageVector by lazy {
+        strokeIcon(name = "Wearable") {
+            // Top strap
+            moveTo(9f, 2.8f)
+            horizontalLineTo(15f)
+            lineTo(15.6f, 6.5f)
+            horizontalLineTo(8.4f)
+            close()
+            // Watch case
+            roundedRectPath(left = 6.5f, top = 6.5f, right = 17.5f, bottom = 17.5f)
+            // Bottom strap
+            moveTo(8.4f, 17.5f)
+            horizontalLineTo(15.6f)
+            lineTo(15f, 21.2f)
+            horizontalLineTo(9f)
+            close()
+            // Pulse blip on watch face
+            moveTo(9.2f, 12f)
+            horizontalLineTo(10.8f)
+            lineTo(11.7f, 10.2f)
+            lineTo(12.9f, 13.8f)
+            lineTo(13.8f, 12f)
+            horizontalLineTo(14.8f)
+        }
+    }
 }
 
 private const val ICON_VIEWPORT_SIZE = 24f
 private const val ICON_STROKE_WIDTH = 2f
 private const val CIRCLE_KAPPA = 0.5522848f
+private const val DEFAULT_CORNER_RADIUS = 1.8f
 
 private fun strokeIcon(name: String, block: PathBuilder.() -> Unit): ImageVector = ImageVector.Builder(
     name = name,
@@ -205,5 +329,25 @@ private fun PathBuilder.circlePath(cx: Float, cy: Float, r: Float) {
     curveTo(cx + r, cy + c, cx + c, cy + r, cx, cy + r)
     curveTo(cx - c, cy + r, cx - r, cy + c, cx - r, cy)
     curveTo(cx - r, cy - c, cx - c, cy - r, cx, cy - r)
+    close()
+}
+
+private fun PathBuilder.roundedRectPath(
+    left: Float,
+    top: Float,
+    right: Float,
+    bottom: Float,
+    radius: Float = DEFAULT_CORNER_RADIUS
+) {
+    val c = radius * CIRCLE_KAPPA
+    moveTo(left + radius, top)
+    horizontalLineTo(right - radius)
+    curveTo(right - radius + c, top, right, top + radius - c, right, top + radius)
+    verticalLineTo(bottom - radius)
+    curveTo(right, bottom - radius + c, right - radius + c, bottom, right - radius, bottom)
+    horizontalLineTo(left + radius)
+    curveTo(left + radius - c, bottom, left, bottom - radius + c, left, bottom - radius)
+    verticalLineTo(top + radius)
+    curveTo(left, top + radius - c, left + radius - c, top, left + radius, top)
     close()
 }

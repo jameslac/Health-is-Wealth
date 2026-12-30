@@ -1,58 +1,154 @@
 package io.github.jameslac.healthiswealth
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
-import io.github.jameslac.healthiswealth.core.designsystem.component.AdaptiveCardGrid
-import io.github.jameslac.healthiswealth.core.designsystem.component.AdaptivePageContainer
-import io.github.jameslac.healthiswealth.core.designsystem.component.HealthMetricCard
-import io.github.jameslac.healthiswealth.core.designsystem.component.SectionHeader
-import io.github.jameslac.healthiswealth.core.designsystem.component.StatusBadge
-import io.github.jameslac.healthiswealth.core.designsystem.foundation.HealthCategory
-import io.github.jameslac.healthiswealth.core.designsystem.foundation.HealthStatus
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
 import io.github.jameslac.healthiswealth.core.designsystem.theme.AppThemeMode
 import io.github.jameslac.healthiswealth.core.designsystem.theme.HealthIsWealthTheme
 import io.github.jameslac.healthiswealth.core.designsystem.theme.HealthPalettePreset
-import io.github.jameslac.healthiswealth.core.designsystem.theme.HealthTheme
 import io.github.jameslac.healthiswealth.core.designsystem.theme.SurfacePalettePreset
 import io.github.jameslac.healthiswealth.core.designsystem.theme.isDarkTheme
 import io.github.jameslac.healthiswealth.core.domain.AppBuildInfo
-import io.github.jameslac.healthiswealth.update.AppUpdateCard
+import io.github.jameslac.healthiswealth.di.AppContainer
+import io.github.jameslac.healthiswealth.di.DefaultAppContainer
+import io.github.jameslac.healthiswealth.navigation.AdaptiveNavigationShell
+import io.github.jameslac.healthiswealth.navigation.AppNavigator
+import io.github.jameslac.healthiswealth.navigation.ChallengesRoute
+import io.github.jameslac.healthiswealth.navigation.CoachRoute
+import io.github.jameslac.healthiswealth.navigation.MetricDetailRoute
+import io.github.jameslac.healthiswealth.navigation.OnboardingRoute
+import io.github.jameslac.healthiswealth.navigation.SettingsRoute
+import io.github.jameslac.healthiswealth.navigation.TodayRoute
+import io.github.jameslac.healthiswealth.navigation.TopLevelDestination
+import io.github.jameslac.healthiswealth.navigation.TrendsRoute
+import io.github.jameslac.healthiswealth.navigation.WorkoutDetailRoute
+import io.github.jameslac.healthiswealth.navigation.rememberAppNavigationState
+import io.github.jameslac.healthiswealth.screens.MetricDetailShellScreen
+import io.github.jameslac.healthiswealth.screens.OnboardingScreen
+import io.github.jameslac.healthiswealth.screens.ReservedDestinationShellScreen
+import io.github.jameslac.healthiswealth.screens.TodayShellScreen
+import io.github.jameslac.healthiswealth.screens.TrendsShellScreen
+import io.github.jameslac.healthiswealth.screens.WorkoutDetailShellScreen
+import io.github.jameslac.healthiswealth.settings.SettingsRouteScreen
 import io.github.jameslac.healthiswealth.update.AppUpdater
 import io.github.jameslac.healthiswealth.update.UnsupportedAppUpdater
 
 /**
- * Shared Compose Multiplatform root screen confirming device installation, build metadata,
- * design system tokens/primitives, and Stable / PR Preview updates across Android and iOS.
+ * Shared Compose Multiplatform entrypoint wiring [AppContainer], [HealthIsWealthTheme],
+ * type-safe Navigation 3 per-tab back stacks, and the adaptive foldable bar/rail shell.
+ */
+@Composable
+fun App(appContainer: AppContainer, modifier: Modifier = Modifier) {
+    val themeSettings by appContainer.themeSettingsRepository.settings.collectAsState()
+    val onboardingState by appContainer.onboardingSessionRepository.state.collectAsState()
+
+    SyncThemeWithSaveableState(appContainer = appContainer)
+
+    val navigationState = rememberAppNavigationState()
+    val navigator = remember(navigationState) { AppNavigator(navigationState) }
+
+    val navEntryProvider: (NavKey) -> NavEntry<NavKey> = remember(
+        appContainer,
+        navigator,
+        onboardingState.entryMode
+    ) {
+        entryProvider {
+            entry<OnboardingRoute> {
+                OnboardingScreen(
+                    appName = appContainer.buildInfo.appName,
+                    onExploreDemoData = {
+                        appContainer.onboardingSessionRepository.chooseDemoData()
+                        navigator.completeOnboarding(TopLevelDestination.Today)
+                    },
+                    onConnectWearable = {
+                        appContainer.onboardingSessionRepository.chooseConnectWearablePreview()
+                        navigator.completeOnboarding(TopLevelDestination.Today)
+                    },
+                    onBack = { navigator.goBack() }
+                )
+            }
+            entry<TodayRoute> {
+                TodayShellScreen(
+                    appName = appContainer.buildInfo.appName,
+                    entryMode = onboardingState.entryMode,
+                    onMetricClick = { metricId ->
+                        navigator.navigate(MetricDetailRoute(metricId = metricId))
+                    },
+                    onOpenOnboarding = navigator::openOnboarding,
+                    onOpenSettings = { navigator.selectTab(TopLevelDestination.Settings) },
+                    reselectEvents = navigator.reselectEvents
+                )
+            }
+            entry<TrendsRoute> {
+                TrendsShellScreen(
+                    onMetricClick = { metricId ->
+                        navigator.navigate(MetricDetailRoute(metricId = metricId))
+                    },
+                    onWorkoutClick = { workoutId ->
+                        navigator.navigate(WorkoutDetailRoute(workoutId = workoutId))
+                    },
+                    reselectEvents = navigator.reselectEvents
+                )
+            }
+            entry<CoachRoute> {
+                ReservedDestinationShellScreen(
+                    destination = TopLevelDestination.Coach,
+                    onReturnToToday = { navigator.selectTab(TopLevelDestination.Today) }
+                )
+            }
+            entry<ChallengesRoute> {
+                ReservedDestinationShellScreen(
+                    destination = TopLevelDestination.Challenges,
+                    onReturnToToday = { navigator.selectTab(TopLevelDestination.Today) }
+                )
+            }
+            entry<SettingsRoute> {
+                SettingsRouteScreen(
+                    appContainer = appContainer,
+                    onOpenOnboarding = navigator::openOnboarding
+                )
+            }
+            entry<MetricDetailRoute> { route ->
+                MetricDetailShellScreen(
+                    metricId = route.metricId,
+                    onBack = { navigator.goBack() }
+                )
+            }
+            entry<WorkoutDetailRoute> { route ->
+                WorkoutDetailShellScreen(
+                    workoutId = route.workoutId,
+                    onBack = { navigator.goBack() }
+                )
+            }
+        }
+    }
+
+    HealthIsWealthTheme(
+        darkTheme = themeSettings.themeMode.isDarkTheme(),
+        surfacePreset = themeSettings.surfacePreset,
+        healthPalettePreset = themeSettings.healthPalettePreset
+    ) {
+        AdaptiveNavigationShell(
+            navigationState = navigationState,
+            navigator = navigator,
+            entryProvider = navEntryProvider,
+            modifier = modifier
+        )
+    }
+}
+
+/**
+ * Convenience overload constructing a [DefaultAppContainer] for previews and lightweight callers.
  */
 @Composable
 fun App(
@@ -61,375 +157,53 @@ fun App(
     modifier: Modifier = Modifier,
     appUpdater: AppUpdater = UnsupportedAppUpdater
 ) {
-    var themeModeName by rememberSaveable { mutableStateOf(AppThemeMode.System.name) }
-    var surfacePresetName by rememberSaveable { mutableStateOf(SurfacePalettePreset.Slate.name) }
-    var healthPaletteName by rememberSaveable { mutableStateOf(HealthPalettePreset.Spectrum.name) }
-
-    val themeMode = AppThemeMode.entries.firstOrNull { it.name == themeModeName } ?: AppThemeMode.System
-    val surfacePreset = SurfacePalettePreset.entries.firstOrNull { it.name == surfacePresetName }
-        ?: SurfacePalettePreset.Slate
-    val healthPalettePreset = HealthPalettePreset.entries.firstOrNull { it.name == healthPaletteName }
-        ?: HealthPalettePreset.Spectrum
-
-    HealthIsWealthTheme(
-        darkTheme = themeMode.isDarkTheme(),
-        surfacePreset = surfacePreset,
-        healthPalettePreset = healthPalettePreset
-    ) {
-        Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
-            AdaptivePageContainer(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .verticalScroll(rememberScrollState())
-            ) { widthClass ->
-                val useTwoColumns = widthClass.useTwoColumnLayout
-
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(20.dp)
-                ) {
-                    StatusBadge(
-                        status = if (buildInfo.isDebug) HealthStatus.Moderate else HealthStatus.Optimal,
-                        label = if (buildInfo.isDebug) "DEBUG PREVIEW BUILD" else "RELEASE BUILD"
-                    )
-
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = buildInfo.appName,
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Text(
-                            text = "Local-First KMP & Accessible Design System Ready",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-
-                    ThemeCustomizerCard(
-                        themeMode = themeMode,
-                        surfacePreset = surfacePreset,
-                        healthPalettePreset = healthPalettePreset,
-                        useTwoColumns = useTwoColumns,
-                        onThemeModeChange = { themeModeName = it.name },
-                        onSurfacePresetChange = { surfacePresetName = it.name },
-                        onHealthPalettePresetChange = { healthPaletteName = it.name }
-                    )
-
-                    SampleHealthMetricsSection(useTwoColumns = useTwoColumns)
-
-                    UtilitySectionsLayout(
-                        buildInfo = buildInfo,
-                        applicationId = applicationId,
-                        appUpdater = appUpdater,
-                        useTwoColumns = useTwoColumns
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun UtilitySectionsLayout(
-    buildInfo: AppBuildInfo,
-    applicationId: String,
-    appUpdater: AppUpdater,
-    useTwoColumns: Boolean
-) {
-    if (useTwoColumns && appUpdater.isSupported) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            Box(modifier = Modifier.weight(1f)) {
-                AppUpdateCard(
-                    currentVersionCode = buildInfo.versionCode,
-                    isRunningDebugBuild = buildInfo.isDebug,
-                    appUpdater = appUpdater
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(20.dp)
-            ) {
-                BuildMetadataSection(
-                    buildInfo = buildInfo,
-                    applicationId = applicationId
-                )
-                LocalFirstArchitectureCard()
-            }
-        }
-    } else {
-        Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            BuildMetadataSection(
-                buildInfo = buildInfo,
-                applicationId = applicationId
-            )
-            if (appUpdater.isSupported) {
-                AppUpdateCard(
-                    currentVersionCode = buildInfo.versionCode,
-                    isRunningDebugBuild = buildInfo.isDebug,
-                    appUpdater = appUpdater
-                )
-            }
-            LocalFirstArchitectureCard()
-        }
-    }
-}
-
-@Composable
-private fun ThemeCustomizerCard(
-    themeMode: AppThemeMode,
-    surfacePreset: SurfacePalettePreset,
-    healthPalettePreset: HealthPalettePreset,
-    useTwoColumns: Boolean,
-    onThemeModeChange: (AppThemeMode) -> Unit,
-    onSurfacePresetChange: (SurfacePalettePreset) -> Unit,
-    onHealthPalettePresetChange: (HealthPalettePreset) -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            SectionHeader(
-                title = "Appearance & Health Palettes",
-                subtitle = "Moves into Settings in Step 2 (#23)"
-            )
-
-            ThemeOptionGroup(
-                label = "Appearance",
-                helpText = themeMode.helpText,
-                options = AppThemeMode.entries,
-                selected = themeMode,
-                optionLabel = { it.displayName },
-                onSelect = onThemeModeChange
-            )
-
-            if (useTwoColumns) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Box(modifier = Modifier.weight(1f)) {
-                        ThemeOptionGroup(
-                            label = "Surface Theme",
-                            helpText = surfacePreset.helpText,
-                            options = SurfacePalettePreset.entries,
-                            selected = surfacePreset,
-                            optionLabel = { it.displayName },
-                            onSelect = onSurfacePresetChange
-                        )
-                    }
-                    Box(modifier = Modifier.weight(1f)) {
-                        ThemeOptionGroup(
-                            label = "Health Signal Palette",
-                            helpText = healthPalettePreset.helpText,
-                            options = HealthPalettePreset.entries,
-                            selected = healthPalettePreset,
-                            optionLabel = { it.displayName },
-                            onSelect = onHealthPalettePresetChange
-                        )
-                    }
-                }
-            } else {
-                ThemeOptionGroup(
-                    label = "Surface Theme",
-                    helpText = surfacePreset.helpText,
-                    options = SurfacePalettePreset.entries,
-                    selected = surfacePreset,
-                    optionLabel = { it.displayName },
-                    onSelect = onSurfacePresetChange
-                )
-                ThemeOptionGroup(
-                    label = "Health Signal Palette",
-                    helpText = healthPalettePreset.helpText,
-                    options = HealthPalettePreset.entries,
-                    selected = healthPalettePreset,
-                    optionLabel = { it.displayName },
-                    onSelect = onHealthPalettePresetChange
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun <T> ThemeOptionGroup(
-    label: String,
-    helpText: String,
-    options: List<T>,
-    selected: T,
-    optionLabel: (T) -> String,
-    onSelect: (T) -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            for (option in options) {
-                FilterChip(
-                    selected = option == selected,
-                    onClick = { onSelect(option) },
-                    label = { Text(optionLabel(option)) }
-                )
-            }
-        }
-        Text(
-            text = helpText,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+    val container = remember(buildInfo, applicationId, appUpdater) {
+        DefaultAppContainer(
+            buildInfo = buildInfo,
+            applicationId = applicationId,
+            appUpdater = appUpdater
         )
     }
+    App(
+        appContainer = container,
+        modifier = modifier
+    )
 }
 
+/**
+ * Mirrors in-memory [AppContainer.themeSettingsRepository] selections into [rememberSaveable]
+ * during Milestone 1 so theme choices survive Android process death prior to Milestone 2 local
+ * database persistence.
+ */
 @Composable
-private fun SampleHealthMetricsSection(useTwoColumns: Boolean) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionHeader(
-            title = "Design System Preview (Synthetic Sample)",
-            subtitle = "Tabular numerals (tnum) + non-color status icons and labels"
-        )
-        AdaptiveCardGrid(
-            useTwoColumns = useTwoColumns,
-            cards = listOf(
-                {
-                    HealthMetricCard(
-                        title = "Daily Recovery",
-                        value = "84",
-                        unit = "/ 100",
-                        category = HealthCategory.Recovery,
-                        status = HealthStatus.Optimal,
-                        deltaText = "+9 pts vs 30d rolling baseline",
-                        subtitle = "Synthesized from overnight HRV, RHR, and sleep"
-                    )
-                },
-                {
-                    HealthMetricCard(
-                        title = "Overnight HRV (RMSSD)",
-                        value = "62",
-                        unit = "ms",
-                        category = HealthCategory.Vitals,
-                        status = HealthStatus.Moderate,
-                        deltaText = "Within 7d normal range (58–66 ms)",
-                        subtitle = "Demo preview · Zero personal data"
-                    )
-                },
-                {
-                    HealthMetricCard(
-                        title = "Sleep Duration",
-                        value = "6h 18m",
-                        category = HealthCategory.Sleep,
-                        status = HealthStatus.Attention,
-                        statusLabel = "Below target",
-                        deltaText = "-1h 12m vs 7h 30m sleep need"
-                    )
-                }
-            )
-        )
+private fun SyncThemeWithSaveableState(appContainer: AppContainer) {
+    val current by appContainer.themeSettingsRepository.settings.collectAsState()
+    var savedThemeMode by rememberSaveable { mutableStateOf(current.themeMode.name) }
+    var savedSurfacePreset by rememberSaveable { mutableStateOf(current.surfacePreset.name) }
+    var savedHealthPalette by rememberSaveable { mutableStateOf(current.healthPalettePreset.name) }
+
+    LaunchedEffect(appContainer) {
+        AppThemeMode.entries.firstOrNull { it.name == savedThemeMode }
+            ?.takeIf { it != current.themeMode }
+            ?.let(appContainer.themeSettingsRepository::setThemeMode)
+        SurfacePalettePreset.entries.firstOrNull { it.name == savedSurfacePreset }
+            ?.takeIf { it != current.surfacePreset }
+            ?.let(appContainer.themeSettingsRepository::setSurfacePreset)
+        HealthPalettePreset.entries.firstOrNull { it.name == savedHealthPalette }
+            ?.takeIf { it != current.healthPalettePreset }
+            ?.let(appContainer.themeSettingsRepository::setHealthPalettePreset)
     }
-}
 
-@Composable
-private fun BuildMetadataSection(buildInfo: AppBuildInfo, applicationId: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionHeader(
-            title = "Installed Build Metadata",
-            subtitle = "Moves to Settings / App Info in Step 2"
-        )
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-            ),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                BuildMetadataRow(label = "Version", value = buildInfo.formattedVersion)
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                BuildMetadataRow(label = "Build Type", value = buildInfo.buildType)
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                BuildMetadataRow(label = "App ID", value = applicationId, monospace = true)
-            }
-        }
-    }
-}
-
-@Composable
-private fun LocalFirstArchitectureCard() {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = "Local-First Architecture",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = "All health metrics and personal API keys stay on your device. " +
-                    "When you publish a new release with the same signing key and a higher " +
-                    "version code, this build updates in place without losing local data.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun BuildMetadataRow(label: String, value: String, monospace: Boolean = false) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = value,
-            style = HealthTheme.numericTypography.tableValue,
-            fontFamily = if (monospace) FontFamily.Monospace else FontFamily.Default,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+    LaunchedEffect(current) {
+        savedThemeMode = current.themeMode.name
+        savedSurfacePreset = current.surfacePreset.name
+        savedHealthPalette = current.healthPalettePreset.name
     }
 }
 
 @Preview
 @Composable
-private fun AppPreview() {
+private fun AppCompactPreview() {
     App(
         buildInfo = AppBuildInfo(
             appName = "Health is Wealth",
@@ -438,5 +212,19 @@ private fun AppPreview() {
             buildType = "release"
         ),
         applicationId = "io.github.jameslac.healthiswealth"
+    )
+}
+
+@Preview(widthDp = 760, heightDp = 720)
+@Composable
+private fun AppFoldableUnfoldedPreview() {
+    App(
+        buildInfo = AppBuildInfo(
+            appName = "Health is Wealth",
+            versionName = "0.1.0",
+            versionCode = 100,
+            buildType = "debug"
+        ),
+        applicationId = "io.github.jameslac.healthiswealth.debug"
     )
 }

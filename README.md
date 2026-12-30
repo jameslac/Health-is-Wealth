@@ -5,8 +5,9 @@ A local-first, privacy-centric mobile health and performance app (**Android & iO
 ## Current Project Layout
 
 - `:androidApp` — Thin Android application wrapper (`com.android.application`, `io.github.jameslac.healthiswealth`, `minSdk = 31`, `MainActivity`, manifest, resources, signing, R8, GitHub Releases updater).
-- `:composeApp` — Shared Compose Multiplatform KMP library (`commonMain`) and iOS `ComposeUIViewController` (`iosMain`) exporting the static `ComposeApp` framework, currently displaying build and update metadata (`App`).
+- `:composeApp` — Shared Compose Multiplatform KMP library (`commonMain`) and iOS `ComposeUIViewController` (`iosMain`) exporting the static `ComposeApp` framework, consuming `:core:designsystem` and `:core:domain`.
 - `iosApp/` — Thin SwiftUI/Xcode host app embedding the compiled `ComposeApp` framework for iPhone & iOS Simulator.
+- `:core:designsystem` — Shared Compose Multiplatform design system (`commonMain`) with switchable surface themes (`Slate`, `Midnight`, `Sage`), colorblind-safe health palettes (`Spectrum`, `Horizon`) paired with feature `helpText` and non-color cues, tabular-numeral (`tnum`) typography, foldable/adaptive layout containers (`AdaptivePageContainer`, `AdaptiveCardGrid`), and accessible UI primitives.
 - `:core:domain` — Pure KMP domain module (`AppBuildInfo` in `commonMain`) targeting JVM/Android and iOS (`iosArm64`, `iosSimulatorArm64`) with zero UI or OS framework dependencies.
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full KMP architecture and planned integration/feature modules, [`docs/ROADMAP.md`](docs/ROADMAP.md) for the step-by-step build order and active milestone issues, and [`AGENTS.md`](AGENTS.md) for contributor and security rules.
@@ -22,8 +23,8 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full KMP architecture
 ### Build & Verify Locally
 
 ```bash
-# Run pure-Kotlin domain tests and Android unit tests
-./gradlew :core:domain:jvmTest :androidApp:testDebugUnitTest
+# Run pure-Kotlin domain tests, design system contrast/token tests, and Android unit tests
+./gradlew :core:domain:jvmTest :core:designsystem:testAndroidHostTest :androidApp:testDebugUnitTest
 
 # Run Android Lint checks
 ./gradlew :androidApp:lintDebug
@@ -36,6 +37,9 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full KMP architecture
 
 # macOS only: compile & test iOS Kotlin targets
 ./gradlew :core:domain:iosSimulatorArm64Test \
+  :core:designsystem:compileKotlinIosArm64 \
+  :core:designsystem:compileKotlinIosSimulatorArm64 \
+  :core:designsystem:iosSimulatorArm64Test \
   :composeApp:compileKotlinIosArm64 \
   :composeApp:compileKotlinIosSimulatorArm64 \
   :composeApp:linkDebugFrameworkIosSimulatorArm64
@@ -48,9 +52,9 @@ xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
 ## CI Checks & Phone Updates
 
 - **PR Checks**:
-  - [`.github/workflows/android-ci.yml`](.github/workflows/android-ci.yml) runs Android unit tests, Android Lint, debug/release APK builds, and macOS iOS Kotlin target compilation/tests on code and build changes—and on same-repo PRs publishes a rolling `pr-<number>` `--prerelease` with the unzipped `.debug` preview APK (auto-cleaned on PR close by [`.github/workflows/pr-preview-cleanup.yml`](.github/workflows/pr-preview-cleanup.yml)).
+  - [`.github/workflows/android-ci.yml`](.github/workflows/android-ci.yml) runs Android/KMP unit tests, Android Lint, debug/release APK builds, and macOS iOS Kotlin target compilation/tests on code and build changes—and on same-repo PRs publishes a rolling `pr-<number>` `--prerelease` with the unzipped `.debug` preview APK (auto-cleaned on PR close by [`.github/workflows/pr-preview-cleanup.yml`](.github/workflows/pr-preview-cleanup.yml)).
   - [`.github/workflows/ios-quality.yml`](.github/workflows/ios-quality.yml) runs SwiftLint (fast-fail) and unsigned iOS Simulator `xcodebuild` in a single macOS job when `iosApp/` changes.
-  - [`.github/workflows/kotlin-quality.yml`](.github/workflows/kotlin-quality.yml) runs `ktlint` and `detekt`.
+  - [`.github/workflows/kotlin-quality.yml`](.github/workflows/kotlin-quality.yml) runs `ktlint` and `detekt` (with `io.nlopez.compose.rules`).
   - [`.github/workflows/repo-checks.yml`](.github/workflows/repo-checks.yml) runs Gitleaks, sensitive-file checks, `actionlint`, and `shellcheck`.
 - **Android Installation & Updates**: [`.github/workflows/release.yml`](.github/workflows/release.yml) builds signed release APKs and AABs on `vX.Y.Z` tags or manual dispatch, and the Android app includes a built-in **App Updates** card with a **Stable** vs. **Preview (Open PRs)** channel toggle so you can update Stable in place or install any open PR's side-by-side `.debug` preview build directly inside the app. See [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) for setup instructions.
 - **iOS Installation & Updates**: See [`docs/IOS_SETUP.md`](docs/IOS_SETUP.md) for `$0` Personal Team iPhone installation and Wi-Fi update instructions.

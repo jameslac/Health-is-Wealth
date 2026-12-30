@@ -31,8 +31,10 @@ concurrency:
 env:
   KTLINT_VERSION: "1.5.0"
   KTLINT_SHA256: "a16be01dcc480aab2f55f444b620142152f66e31564b3b9376506d624c28a2ad"
-  DETEKT_VERSION: "1.23.8"
-  DETEKT_SHA256: "ff9f9258879ff2ec4349114740221498afec46a85cf6302c9f80b06eb4429501"
+  DETEKT_VERSION: "2.0.0-alpha.8"
+  DETEKT_SHA256: "4d8af2c82dfd6931df77a45e5156a07b7c875e7c7751046eaa79a349be21c6b6"
+  COMPOSE_RULES_VERSION: "0.7.0"
+  COMPOSE_RULES_DETEKT_SHA256: "b58937bdf1028f3e6969737499906bd5e6454fbfb58d7c02428eb158dca0f68d"
 
 jobs:
   ktlint:
@@ -55,7 +57,7 @@ jobs:
         run: ./ktlint "**/*.kt" "**/*.kts" "!**/build/**"
 
   detekt:
-    name: Kotlin Static Analysis (detekt)
+    name: Kotlin Static Analysis (detekt + Compose rules)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -70,18 +72,20 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Install detekt CLI
+      - name: Install detekt CLI and Compose rules plugin
         run: |
           curl -sSfL -o detekt-cli.zip "https://github.com/detekt/detekt/releases/download/v${DETEKT_VERSION}/detekt-cli-${DETEKT_VERSION}.zip"
           printf '%s  detekt-cli.zip\n' "$DETEKT_SHA256" | sha256sum --check -
           unzip -q detekt-cli.zip
+          curl -sSfL -o "detekt-compose-${COMPOSE_RULES_VERSION}-slim.jar" \
+            "https://github.com/mrmans0n/compose-rules/releases/download/v${COMPOSE_RULES_VERSION}/detekt-compose-${COMPOSE_RULES_VERSION}-slim.jar"
+          printf '%s  detekt-compose-%s-slim.jar\n' "$COMPOSE_RULES_DETEKT_SHA256" "$COMPOSE_RULES_VERSION" | sha256sum --check -
 
       - name: Run detekt
         run: |
-          CONFIG_ARGS=""
-          if [ -f config/detekt/detekt.yml ]; then
-            CONFIG_ARGS="--config config/detekt/detekt.yml"
-          fi
-          # shellcheck disable=SC2086
-          "detekt-cli-${DETEKT_VERSION}/bin/detekt-cli" --build-upon-default-config $CONFIG_ARGS \
-            --input . --excludes "**/build/**,**/.gradle/**"
+          "detekt-cli-${DETEKT_VERSION}/bin/detekt-cli" \
+            --plugins "detekt-compose-${COMPOSE_RULES_VERSION}-slim.jar" \
+            --build-upon-default-config \
+            --config config/detekt/detekt.yml \
+            --input . \
+            --excludes "**/build/**,**/.gradle/**"

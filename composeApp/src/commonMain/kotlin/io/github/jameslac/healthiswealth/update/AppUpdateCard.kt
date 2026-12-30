@@ -26,12 +26,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.jameslac.healthiswealth.core.designsystem.component.ErrorBanner
+import io.github.jameslac.healthiswealth.core.designsystem.component.SectionHeader
 import io.github.jameslac.healthiswealth.core.domain.PreviewCheckResult
 import io.github.jameslac.healthiswealth.core.domain.ReleaseCandidate
 import io.github.jameslac.healthiswealth.core.domain.UpdateChannel
@@ -69,6 +72,15 @@ private class AppUpdateCardController(
             } else {
                 AppUpdateUiState.Idle
             }
+        }
+    }
+
+    fun dismissError() {
+        val existingPreviews = cachedPreviews
+        updateState = if (selectedChannel == UpdateChannel.PREVIEW && existingPreviews != null) {
+            existingPreviews
+        } else {
+            AppUpdateUiState.Idle
         }
     }
 
@@ -135,45 +147,67 @@ fun AppUpdateCard(
 ) {
     val scope = rememberCoroutineScope()
     val defaultChannel = if (isRunningDebugBuild) UpdateChannel.PREVIEW else UpdateChannel.STABLE
-    val controller = remember(currentVersionCode, appUpdater, defaultChannel) {
+    var savedChannelName by rememberSaveable(isRunningDebugBuild) { mutableStateOf(defaultChannel.name) }
+    val resolvedChannel = UpdateChannel.entries.firstOrNull { it.name == savedChannelName } ?: defaultChannel
+    val controller = remember(currentVersionCode, appUpdater) {
         AppUpdateCardController(
             scope = scope,
             currentVersionCode = currentVersionCode,
             appUpdater = appUpdater,
-            initialChannel = defaultChannel
+            initialChannel = resolvedChannel
         )
     }
 
-    Card(
+    Column(
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+        SectionHeader(
+            title = "App Updates",
+            subtitle = "Stable releases & side-by-side PR preview builds via GitHub Releases"
+        )
+        val errorState = controller.updateState as? AppUpdateUiState.Error
+        if (errorState != null) {
+            ErrorBanner(
+                title = "Update check failed",
+                message = errorState.message,
+                onRetry = if (controller.selectedChannel == UpdateChannel.STABLE) {
+                    controller::checkStableUpdates
+                } else {
+                    controller::checkPreviewUpdates
+                },
+                onDismiss = controller::dismissError
+            )
+        }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            ),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
-            Text(
-                text = "App Updates (GitHub Releases)",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
-            )
-            UpdateChannelSelector(
-                selectedChannel = controller.selectedChannel,
-                enabled = !controller.isBusy,
-                onSelectChannel = controller::switchChannel
-            )
-            Text(
-                text = AppUpdateStatusFormatter.format(controller.updateState, controller.selectedChannel),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (controller.selectedChannel == UpdateChannel.STABLE) {
-                StableChannelActions(controller = controller)
-            } else {
-                PreviewChannelSection(controller = controller)
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                UpdateChannelSelector(
+                    selectedChannel = controller.selectedChannel,
+                    enabled = !controller.isBusy,
+                    onSelectChannel = { channel ->
+                        savedChannelName = channel.name
+                        controller.switchChannel(channel)
+                    }
+                )
+                Text(
+                    text = AppUpdateStatusFormatter.format(controller.updateState, controller.selectedChannel),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (controller.selectedChannel == UpdateChannel.STABLE) {
+                    StableChannelActions(controller = controller)
+                } else {
+                    PreviewChannelSection(controller = controller)
+                }
             }
         }
     }
@@ -245,31 +279,33 @@ private fun PreviewChannelSection(controller: AppUpdateCardController) {
         } ?: activePreviewsState.previews.first()
         val installedCode = activePreviewsState.installedPreviewVersionCode
 
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            activePreviewsState.previews.forEach { candidate ->
-                PreviewPullRequestItem(
-                    candidate = candidate,
-                    isSelected = candidate.tagName == selectedCandidate.tagName,
-                    installedPreviewVersionCode = installedCode,
-                    enabled = !controller.isBusy,
-                    onSelect = { controller.selectedPreviewTag = candidate.tagName }
-                )
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                activePreviewsState.previews.forEach { candidate ->
+                    PreviewPullRequestItem(
+                        candidate = candidate,
+                        isSelected = candidate.tagName == selectedCandidate.tagName,
+                        installedPreviewVersionCode = installedCode,
+                        enabled = !controller.isBusy,
+                        onSelect = { controller.selectedPreviewTag = candidate.tagName }
+                    )
+                }
+                if (activePreviewsState.pendingPullRequestCount > 0) {
+                    Text(
+                        text = "${activePreviewsState.pendingPullRequestCount} other open PR(s) do not have " +
+                            "a published preview APK yet.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
-            if (activePreviewsState.pendingPullRequestCount > 0) {
-                Text(
-                    text = "${activePreviewsState.pendingPullRequestCount} other open PR(s) do not have " +
-                        "a published preview APK yet.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
 
-        PreviewInstallControls(
-            controller = controller,
-            selectedCandidate = selectedCandidate,
-            installedPreviewVersionCode = installedCode
-        )
+            PreviewInstallControls(
+                controller = controller,
+                selectedCandidate = selectedCandidate,
+                installedPreviewVersionCode = installedCode
+            )
+        }
     } else {
         when (state) {
             AppUpdateUiState.Checking -> BusyActionButton(label = "Checking Open PRs...")

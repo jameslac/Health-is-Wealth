@@ -1,0 +1,209 @@
+package io.github.jameslac.healthiswealth.core.designsystem.foundation
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathBuilder
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.unit.dp
+
+/**
+ * Lightweight, zero-dependency 24dp vector icons for semantic status cues, health domains,
+ * and shared UI state primitives (`StatusBadge`, `HealthMetricCard`, `EmptyState`, `ErrorBanner`).
+ */
+object HealthIcons {
+    val StatusOptimal: ImageVector by lazy {
+        strokeIcon(name = "StatusOptimal") {
+            // Outer circle
+            circlePath(cx = 12f, cy = 12f, r = 9f)
+            // Checkmark
+            moveTo(8.2f, 12.3f)
+            lineTo(10.8f, 14.9f)
+            lineTo(15.8f, 9.5f)
+        }
+    }
+
+    val StatusModerate: ImageVector by lazy {
+        strokeIcon(name = "StatusModerate") {
+            circlePath(cx = 12f, cy = 12f, r = 9f)
+            // Steady baseline bar
+            moveTo(8f, 12f)
+            lineTo(16f, 12f)
+        }
+    }
+
+    val StatusAttention: ImageVector by lazy {
+        strokeIcon(name = "StatusAttention") {
+            // Warning triangle
+            moveTo(12f, 3.8f)
+            lineTo(21f, 19.5f)
+            lineTo(3f, 19.5f)
+            close()
+            // Exclamation stem & dot
+            moveTo(12f, 9.5f)
+            lineTo(12f, 13.8f)
+            moveTo(12f, 16.7f)
+            lineTo(12.01f, 16.7f)
+        }
+    }
+
+    val StatusNeutral: ImageVector by lazy {
+        strokeIcon(name = "StatusNeutral") {
+            circlePath(cx = 12f, cy = 12f, r = 9f)
+            moveTo(12f, 11f)
+            lineTo(12f, 15.8f)
+            moveTo(12f, 8.2f)
+            lineTo(12.01f, 8.2f)
+        }
+    }
+
+    val Recovery: ImageVector by lazy {
+        strokeIcon(name = "Recovery") {
+            // Shield outline
+            moveTo(12f, 3f)
+            lineTo(19f, 6f)
+            verticalLineTo(11.5f)
+            curveTo(19f, 16.2f, 15.9f, 19.8f, 12f, 21f)
+            curveTo(8.1f, 19.8f, 5f, 16.2f, 5f, 11.5f)
+            verticalLineTo(6f)
+            close()
+            // Upward recovery check
+            moveTo(9f, 12.2f)
+            lineTo(11.2f, 14.4f)
+            lineTo(15.2f, 10f)
+        }
+    }
+
+    val Load: ImageVector by lazy {
+        strokeIcon(name = "Load") {
+            // Lightning bolt
+            moveTo(13.2f, 3f)
+            lineTo(5.8f, 13.2f)
+            horizontalLineTo(11.6f)
+            lineTo(10.8f, 21f)
+            lineTo(18.2f, 10.8f)
+            horizontalLineTo(12.4f)
+            close()
+        }
+    }
+
+    val Sleep: ImageVector by lazy {
+        strokeIcon(name = "Sleep") {
+            // Crescent moon
+            moveTo(19.5f, 14.5f)
+            curveTo(18.2f, 15.1f, 16.8f, 15.4f, 15.3f, 15.4f)
+            curveTo(10.7f, 15.4f, 7f, 11.7f, 7f, 7.1f)
+            curveTo(7f, 5.7f, 7.3f, 4.4f, 7.9f, 3.2f)
+            curveTo(4.9f, 4.5f, 3f, 7.5f, 3f, 11f)
+            curveTo(3f, 15.9f, 7f, 19.9f, 11.9f, 19.9f)
+            curveTo(15.3f, 19.9f, 18.2f, 17.7f, 19.5f, 14.5f)
+            close()
+        }
+    }
+
+    val Vitals: ImageVector by lazy {
+        strokeIcon(name = "Vitals") {
+            // ECG pulse waveform
+            moveTo(2.5f, 12f)
+            horizontalLineTo(6.5f)
+            lineTo(9.2f, 6.2f)
+            lineTo(13.2f, 17.8f)
+            lineTo(16.2f, 10.2f)
+            lineTo(17.8f, 12f)
+            horizontalLineTo(21.5f)
+        }
+    }
+
+    val ErrorAlert: ImageVector by lazy {
+        strokeIcon(name = "ErrorAlert") {
+            circlePath(cx = 12f, cy = 12f, r = 9f)
+            moveTo(12f, 8f)
+            lineTo(12f, 12.8f)
+            moveTo(12f, 16f)
+            lineTo(12.01f, 16f)
+        }
+    }
+
+    val EmptyTray: ImageVector by lazy {
+        strokeIcon(name = "EmptyTray") {
+            moveTo(4f, 7f)
+            lineTo(6.5f, 4f)
+            horizontalLineTo(17.5f)
+            lineTo(20f, 7f)
+            verticalLineTo(18f)
+            curveTo(20f, 19.1f, 19.1f, 20f, 18f, 20f)
+            horizontalLineTo(6f)
+            curveTo(4.9f, 20f, 4f, 19.1f, 4f, 18f)
+            close()
+            moveTo(4f, 13f)
+            horizontalLineTo(8.5f)
+            lineTo(10f, 15f)
+            horizontalLineTo(14f)
+            lineTo(15.5f, 13f)
+            horizontalLineTo(20f)
+        }
+    }
+
+    val Refresh: ImageVector by lazy {
+        strokeIcon(name = "Refresh") {
+            moveTo(19.5f, 12f)
+            curveTo(19.5f, 16.1f, 16.1f, 19.5f, 12f, 19.5f)
+            curveTo(7.9f, 19.5f, 4.5f, 16.1f, 4.5f, 12f)
+            curveTo(4.5f, 7.9f, 7.9f, 4.5f, 12f, 4.5f)
+            curveTo(14.7f, 4.5f, 17f, 5.9f, 18.4f, 8f)
+            moveTo(18.8f, 4.5f)
+            verticalLineTo(8.3f)
+            horizontalLineTo(15f)
+        }
+    }
+
+    val Close: ImageVector by lazy {
+        strokeIcon(name = "Close") {
+            moveTo(7f, 7f)
+            lineTo(17f, 17f)
+            moveTo(17f, 7f)
+            lineTo(7f, 17f)
+        }
+    }
+
+    val ChevronRight: ImageVector by lazy {
+        strokeIcon(name = "ChevronRight") {
+            moveTo(9.5f, 6.5f)
+            lineTo(15f, 12f)
+            lineTo(9.5f, 17.5f)
+        }
+    }
+}
+
+private const val ICON_VIEWPORT_SIZE = 24f
+private const val ICON_STROKE_WIDTH = 2f
+private const val CIRCLE_KAPPA = 0.5522848f
+
+private fun strokeIcon(name: String, block: PathBuilder.() -> Unit): ImageVector = ImageVector.Builder(
+    name = name,
+    defaultWidth = 24.dp,
+    defaultHeight = 24.dp,
+    viewportWidth = ICON_VIEWPORT_SIZE,
+    viewportHeight = ICON_VIEWPORT_SIZE
+).apply {
+    path(
+        fill = null,
+        stroke = SolidColor(Color.Black),
+        strokeLineWidth = ICON_STROKE_WIDTH,
+        strokeLineCap = StrokeCap.Round,
+        strokeLineJoin = StrokeJoin.Round,
+        pathBuilder = block
+    )
+}.build()
+
+private fun PathBuilder.circlePath(cx: Float, cy: Float, r: Float) {
+    val c = r * CIRCLE_KAPPA
+    moveTo(cx, cy - r)
+    curveTo(cx + c, cy - r, cx + r, cy - c, cx + r, cy)
+    curveTo(cx + r, cy + c, cx + c, cy + r, cx, cy + r)
+    curveTo(cx - c, cy + r, cx - r, cy + c, cx - r, cy)
+    curveTo(cx - r, cy - c, cx - c, cy - r, cx, cy - r)
+    close()
+}

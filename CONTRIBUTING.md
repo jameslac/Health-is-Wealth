@@ -11,8 +11,8 @@ Thank you for contributing! Before opening a pull request, please review [`AGENT
 ## Local Verification
 
 ```bash
-# Run shared domain and Android unit tests
-./gradlew :core:domain:jvmTest :androidApp:testDebugUnitTest
+# Run shared domain, design system, and Android unit tests
+./gradlew :core:domain:jvmTest :core:designsystem:testAndroidHostTest :androidApp:testDebugUnitTest
 
 # Run Android Lint and verify debug + release builds
 ./gradlew :androidApp:lintDebug :androidApp:assembleDebug :androidApp:assembleRelease
@@ -22,13 +22,18 @@ bash .github/scripts/check-sensitive-files.sh
 shellcheck .github/scripts/*.sh iosApp/scripts/*.sh .agents/setup.sh
 ```
 
-If you have `ktlint`, `detekt-cli`, or `actionlint` installed locally, run them before pushing to catch formatting and workflow issues early.
+If you have `ktlint`, `detekt-cli` (with the `detekt-compose` plugin JAR), or `actionlint` installed locally, run them before pushing to catch formatting, Compose static analysis, and workflow issues early.
 
 ## macOS / iOS Verification
 
 ```bash
 cp iosApp/Configuration/Local.xcconfig.example iosApp/Configuration/Local.xcconfig
-./gradlew :core:domain:iosSimulatorArm64Test :composeApp:compileKotlinIosArm64 :composeApp:compileKotlinIosSimulatorArm64
+./gradlew :core:domain:iosSimulatorArm64Test \
+  :core:designsystem:compileKotlinIosArm64 \
+  :core:designsystem:compileKotlinIosSimulatorArm64 \
+  :core:designsystem:iosSimulatorArm64Test \
+  :composeApp:compileKotlinIosArm64 \
+  :composeApp:compileKotlinIosSimulatorArm64
 xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
   -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```

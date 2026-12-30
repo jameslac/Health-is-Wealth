@@ -1,3 +1,24 @@
+Compose:
+  active: true
+  CompositionLocalAllowlist:
+    active: true
+    allowedCompositionLocals:
+      - LocalHealthSemanticColors
+      - LocalHealthNumericTypography
+      - LocalHealthThemeConfig
+  ModifierMissing:
+    active: true
+  MutableStateAutoboxing:
+    active: true
+  PreviewPublic:
+    active: true
+  RememberMissing:
+    active: true
+  ViewModelForwarding:
+    active: true
+  ViewModelInjection:
+    active: true
+
 complexity:
   LongMethod:
     ignoreAnnotated:
@@ -21,11 +42,12 @@ style:
       - '**/*.kts'
       - '**/commonTest/**'
       - '**/androidUnitTest/**'
+      - '**/androidHostTest/**'
       - '**/iosTest/**'
       - '**/test/**'
   MaxLineLength:
     maxLineLength: 120
-  UnusedPrivateMember:
+  UnusedPrivateFunction:
     active: true
     ignoreAnnotated:
       - Preview

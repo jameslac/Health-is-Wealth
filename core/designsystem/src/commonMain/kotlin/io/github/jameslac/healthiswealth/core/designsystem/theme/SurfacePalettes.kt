@@ -6,9 +6,9 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
 internal fun surfaceColorScheme(preset: SurfacePalettePreset, darkTheme: Boolean): ColorScheme = when (preset) {
-    SurfacePalettePreset.NeutralSlate -> if (darkTheme) neutralSlateDarkScheme else neutralSlateLightScheme
-    SurfacePalettePreset.OledPerformance -> if (darkTheme) oledPerformanceDarkScheme else oledPerformanceLightScheme
-    SurfacePalettePreset.MintTinted -> if (darkTheme) mintTintedDarkScheme else mintTintedLightScheme
+    SurfacePalettePreset.Slate -> if (darkTheme) neutralSlateDarkScheme else neutralSlateLightScheme
+    SurfacePalettePreset.Midnight -> if (darkTheme) oledPerformanceDarkScheme else oledPerformanceLightScheme
+    SurfacePalettePreset.Sage -> if (darkTheme) mintTintedDarkScheme else mintTintedLightScheme
 }
 
 private val neutralSlateLightScheme = lightColorScheme(

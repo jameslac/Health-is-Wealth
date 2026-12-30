@@ -2,6 +2,7 @@ package io.github.jameslac.healthiswealth
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -23,7 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +32,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.github.jameslac.healthiswealth.core.designsystem.component.AdaptiveCardGrid
+import io.github.jameslac.healthiswealth.core.designsystem.component.AdaptivePageContainer
 import io.github.jameslac.healthiswealth.core.designsystem.component.HealthMetricCard
 import io.github.jameslac.healthiswealth.core.designsystem.component.SectionHeader
 import io.github.jameslac.healthiswealth.core.designsystem.component.StatusBadge
@@ -58,9 +61,15 @@ fun App(
     modifier: Modifier = Modifier,
     appUpdater: AppUpdater = UnsupportedAppUpdater
 ) {
-    var themeMode by remember { mutableStateOf(AppThemeMode.System) }
-    var surfacePreset by remember { mutableStateOf(SurfacePalettePreset.NeutralSlate) }
-    var healthPalettePreset by remember { mutableStateOf(HealthPalettePreset.TealAmberCoral) }
+    var themeModeName by rememberSaveable { mutableStateOf(AppThemeMode.System.name) }
+    var surfacePresetName by rememberSaveable { mutableStateOf(SurfacePalettePreset.Slate.name) }
+    var healthPaletteName by rememberSaveable { mutableStateOf(HealthPalettePreset.Spectrum.name) }
+
+    val themeMode = AppThemeMode.entries.firstOrNull { it.name == themeModeName } ?: AppThemeMode.System
+    val surfacePreset = SurfacePalettePreset.entries.firstOrNull { it.name == surfacePresetName }
+        ?: SurfacePalettePreset.Slate
+    val healthPalettePreset = HealthPalettePreset.entries.firstOrNull { it.name == healthPaletteName }
+        ?: HealthPalettePreset.Spectrum
 
     HealthIsWealthTheme(
         darkTheme = themeMode.isDarkTheme(),
@@ -68,70 +77,117 @@ fun App(
         healthPalettePreset = healthPalettePreset
     ) {
         Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
-            Column(
+            AdaptivePageContainer(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp)
-            ) {
-                StatusBadge(
-                    status = if (buildInfo.isDebug) HealthStatus.Moderate else HealthStatus.Optimal,
-                    label = if (buildInfo.isDebug) "DEBUG PREVIEW BUILD" else "RELEASE BUILD"
-                )
+            ) { widthClass ->
+                val useTwoColumns = widthClass.useTwoColumnLayout
 
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = buildInfo.appName,
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = MaterialTheme.colorScheme.onBackground
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(20.dp)
+                ) {
+                    StatusBadge(
+                        status = if (buildInfo.isDebug) HealthStatus.Moderate else HealthStatus.Optimal,
+                        label = if (buildInfo.isDebug) "DEBUG PREVIEW BUILD" else "RELEASE BUILD"
                     )
-                    Text(
-                        text = "Local-First KMP & Accessible Design System Ready",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = buildInfo.appName,
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            text = "Local-First KMP & Accessible Design System Ready",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
+                    ThemeCustomizerCard(
+                        themeMode = themeMode,
+                        surfacePreset = surfacePreset,
+                        healthPalettePreset = healthPalettePreset,
+                        useTwoColumns = useTwoColumns,
+                        onThemeModeChange = { themeModeName = it.name },
+                        onSurfacePresetChange = { surfacePresetName = it.name },
+                        onHealthPalettePresetChange = { healthPaletteName = it.name }
                     )
+
+                    SampleHealthMetricsSection(useTwoColumns = useTwoColumns)
+
+                    UtilitySectionsLayout(
+                        buildInfo = buildInfo,
+                        applicationId = applicationId,
+                        appUpdater = appUpdater,
+                        useTwoColumns = useTwoColumns
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
-
-                ThemeCustomizerCard(
-                    themeMode = themeMode,
-                    surfacePreset = surfacePreset,
-                    healthPalettePreset = healthPalettePreset,
-                    onThemeModeChange = { themeMode = it },
-                    onSurfacePresetChange = { surfacePreset = it },
-                    onHealthPalettePresetChange = { healthPalettePreset = it }
-                )
-
-                SampleHealthMetricsSection()
-
-                BuildMetadataSection(
-                    buildInfo = buildInfo,
-                    applicationId = applicationId
-                )
-
-                if (appUpdater.isSupported) {
-                    AppUpdateCard(
-                        currentVersionCode = buildInfo.versionCode,
-                        isRunningDebugBuild = buildInfo.isDebug,
-                        appUpdater = appUpdater
-                    )
-                }
-
-                LocalFirstArchitectureCard()
-
-                Spacer(modifier = Modifier.height(8.dp))
             }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun UtilitySectionsLayout(
+    buildInfo: AppBuildInfo,
+    applicationId: String,
+    appUpdater: AppUpdater,
+    useTwoColumns: Boolean
+) {
+    if (useTwoColumns && appUpdater.isSupported) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                AppUpdateCard(
+                    currentVersionCode = buildInfo.versionCode,
+                    isRunningDebugBuild = buildInfo.isDebug,
+                    appUpdater = appUpdater
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(20.dp)
+            ) {
+                BuildMetadataSection(
+                    buildInfo = buildInfo,
+                    applicationId = applicationId
+                )
+                LocalFirstArchitectureCard()
+            }
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            BuildMetadataSection(
+                buildInfo = buildInfo,
+                applicationId = applicationId
+            )
+            if (appUpdater.isSupported) {
+                AppUpdateCard(
+                    currentVersionCode = buildInfo.versionCode,
+                    isRunningDebugBuild = buildInfo.isDebug,
+                    appUpdater = appUpdater
+                )
+            }
+            LocalFirstArchitectureCard()
+        }
+    }
+}
+
 @Composable
 private fun ThemeCustomizerCard(
     themeMode: AppThemeMode,
     surfacePreset: SurfacePalettePreset,
     healthPalettePreset: HealthPalettePreset,
+    useTwoColumns: Boolean,
     onThemeModeChange: (AppThemeMode) -> Unit,
     onSurfacePresetChange: (SurfacePalettePreset) -> Unit,
     onHealthPalettePresetChange: (HealthPalettePreset) -> Unit
@@ -145,102 +201,150 @@ private fun ThemeCustomizerCard(
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             SectionHeader(
                 title = "Appearance & Health Palettes",
-                subtitle = "Preview the two independent theme sections before Settings lands in Step 2"
+                subtitle = "Moves into Settings in Step 2 (#23)"
             )
 
-            Text(
-                text = "Mode",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            ThemeOptionGroup(
+                label = "Appearance",
+                helpText = themeMode.helpText,
+                options = AppThemeMode.entries,
+                selected = themeMode,
+                optionLabel = { it.displayName },
+                onSelect = onThemeModeChange
             )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                for (mode in AppThemeMode.entries) {
-                    FilterChip(
-                        selected = mode == themeMode,
-                        onClick = { onThemeModeChange(mode) },
-                        label = { Text(mode.displayName) }
-                    )
-                }
-            }
 
-            Text(
-                text = "Surface Theme",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                for (preset in SurfacePalettePreset.entries) {
-                    FilterChip(
-                        selected = preset == surfacePreset,
-                        onClick = { onSurfacePresetChange(preset) },
-                        label = { Text(preset.displayName) }
-                    )
+            if (useTwoColumns) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        ThemeOptionGroup(
+                            label = "Surface Theme",
+                            helpText = surfacePreset.helpText,
+                            options = SurfacePalettePreset.entries,
+                            selected = surfacePreset,
+                            optionLabel = { it.displayName },
+                            onSelect = onSurfacePresetChange
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        ThemeOptionGroup(
+                            label = "Health Signal Palette",
+                            helpText = healthPalettePreset.helpText,
+                            options = HealthPalettePreset.entries,
+                            selected = healthPalettePreset,
+                            optionLabel = { it.displayName },
+                            onSelect = onHealthPalettePresetChange
+                        )
+                    }
                 }
-            }
-
-            Text(
-                text = "Health Signal Palette (Colorblind-Safe)",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                for (palette in HealthPalettePreset.entries) {
-                    FilterChip(
-                        selected = palette == healthPalettePreset,
-                        onClick = { onHealthPalettePresetChange(palette) },
-                        label = { Text(palette.displayName) }
-                    )
-                }
+            } else {
+                ThemeOptionGroup(
+                    label = "Surface Theme",
+                    helpText = surfacePreset.helpText,
+                    options = SurfacePalettePreset.entries,
+                    selected = surfacePreset,
+                    optionLabel = { it.displayName },
+                    onSelect = onSurfacePresetChange
+                )
+                ThemeOptionGroup(
+                    label = "Health Signal Palette",
+                    helpText = healthPalettePreset.helpText,
+                    options = HealthPalettePreset.entries,
+                    selected = healthPalettePreset,
+                    optionLabel = { it.displayName },
+                    onSelect = onHealthPalettePresetChange
+                )
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SampleHealthMetricsSection() {
+private fun <T> ThemeOptionGroup(
+    label: String,
+    helpText: String,
+    options: List<T>,
+    selected: T,
+    optionLabel: (T) -> String,
+    onSelect: (T) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            for (option in options) {
+                FilterChip(
+                    selected = option == selected,
+                    onClick = { onSelect(option) },
+                    label = { Text(optionLabel(option)) }
+                )
+            }
+        }
+        Text(
+            text = helpText,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun SampleHealthMetricsSection(useTwoColumns: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionHeader(
             title = "Design System Preview (Synthetic Sample)",
             subtitle = "Tabular numerals (tnum) + non-color status icons and labels"
         )
-        HealthMetricCard(
-            title = "Daily Recovery",
-            value = "84",
-            unit = "/ 100",
-            category = HealthCategory.Recovery,
-            status = HealthStatus.Optimal,
-            deltaText = "+9 pts vs 30d rolling baseline",
-            subtitle = "Synthesized from overnight HRV, RHR, and sleep"
-        )
-        HealthMetricCard(
-            title = "Overnight HRV (RMSSD)",
-            value = "62",
-            unit = "ms",
-            category = HealthCategory.Vitals,
-            status = HealthStatus.Moderate,
-            deltaText = "Within 7d normal range (58–66 ms)",
-            subtitle = "Demo preview · Zero personal data"
-        )
-        HealthMetricCard(
-            title = "Sleep Duration",
-            value = "6h 18m",
-            category = HealthCategory.Sleep,
-            status = HealthStatus.Attention,
-            statusLabel = "Below target",
-            deltaText = "-1h 12m vs 7h 30m sleep need"
+        AdaptiveCardGrid(
+            useTwoColumns = useTwoColumns,
+            cards = listOf(
+                {
+                    HealthMetricCard(
+                        title = "Daily Recovery",
+                        value = "84",
+                        unit = "/ 100",
+                        category = HealthCategory.Recovery,
+                        status = HealthStatus.Optimal,
+                        deltaText = "+9 pts vs 30d rolling baseline",
+                        subtitle = "Synthesized from overnight HRV, RHR, and sleep"
+                    )
+                },
+                {
+                    HealthMetricCard(
+                        title = "Overnight HRV (RMSSD)",
+                        value = "62",
+                        unit = "ms",
+                        category = HealthCategory.Vitals,
+                        status = HealthStatus.Moderate,
+                        deltaText = "Within 7d normal range (58–66 ms)",
+                        subtitle = "Demo preview · Zero personal data"
+                    )
+                },
+                {
+                    HealthMetricCard(
+                        title = "Sleep Duration",
+                        value = "6h 18m",
+                        category = HealthCategory.Sleep,
+                        status = HealthStatus.Attention,
+                        statusLabel = "Below target",
+                        deltaText = "-1h 12m vs 7h 30m sleep need"
+                    )
+                }
+            )
         )
     }
 }

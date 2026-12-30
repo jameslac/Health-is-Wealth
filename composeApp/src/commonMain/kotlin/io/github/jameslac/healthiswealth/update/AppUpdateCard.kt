@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -146,12 +147,14 @@ fun AppUpdateCard(
 ) {
     val scope = rememberCoroutineScope()
     val defaultChannel = if (isRunningDebugBuild) UpdateChannel.PREVIEW else UpdateChannel.STABLE
-    val controller = remember(currentVersionCode, appUpdater, defaultChannel) {
+    var savedChannelName by rememberSaveable(isRunningDebugBuild) { mutableStateOf(defaultChannel.name) }
+    val resolvedChannel = UpdateChannel.entries.firstOrNull { it.name == savedChannelName } ?: defaultChannel
+    val controller = remember(currentVersionCode, appUpdater) {
         AppUpdateCardController(
             scope = scope,
             currentVersionCode = currentVersionCode,
             appUpdater = appUpdater,
-            initialChannel = defaultChannel
+            initialChannel = resolvedChannel
         )
     }
 
@@ -190,7 +193,10 @@ fun AppUpdateCard(
                 UpdateChannelSelector(
                     selectedChannel = controller.selectedChannel,
                     enabled = !controller.isBusy,
-                    onSelectChannel = controller::switchChannel
+                    onSelectChannel = { channel ->
+                        savedChannelName = channel.name
+                        controller.switchChannel(channel)
+                    }
                 )
                 Text(
                     text = AppUpdateStatusFormatter.format(controller.updateState, controller.selectedChannel),

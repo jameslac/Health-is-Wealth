@@ -5,39 +5,42 @@ import androidx.compose.runtime.Immutable
 /**
  * Light/dark appearance mode preference exposed for Settings UI and root theme resolution.
  */
-enum class AppThemeMode(val displayName: String, val description: String) {
+enum class AppThemeMode(val displayName: String, val helpText: String) {
     System(
-        displayName = "System default",
-        description = "Follows your device light or dark appearance"
+        displayName = "System",
+        helpText = "Automatically matches your device light or dark appearance."
     ),
     Light(
         displayName = "Light",
-        description = "High-clarity daylight surfaces"
+        helpText = "Bright, high-clarity surfaces for daytime readability."
     ),
     Dark(
         displayName = "Dark",
-        description = "Low-glare dark surfaces for morning and evening checks"
+        helpText = "Low-glare dark surfaces for morning and evening checks."
     )
 }
 
 /**
- * Theme Section 1 — Base surface and brand accent aesthetic.
+ * Theme Section 1 — Base surface and brand accent theme.
  *
  * Kept orthogonal from [HealthPalettePreset] so users can independently choose card/canvas surfaces
- * and semantic health signal colors in Settings.
+ * and semantic health signal colors in Settings. Each preset carries [helpText] explaining its
+ * visual character or display benefit (e.g., OLED battery/contrast optimization).
  */
-enum class SurfacePalettePreset(val displayName: String, val description: String) {
-    NeutralSlate(
-        displayName = "Neutral Slate",
-        description = "Crisp slate and charcoal surfaces with emerald brand accents so health signals pop"
+enum class SurfacePalettePreset(val displayName: String, val helpText: String) {
+    Slate(
+        displayName = "Slate",
+        helpText = "Crisp neutral slate and charcoal surfaces with emerald accents " +
+            "so multi-color health metrics stand out."
     ),
-    OledPerformance(
-        displayName = "OLED Performance",
-        description = "Deep near-black dark mode with high-contrast cards paired with crisp daylight surfaces"
+    Midnight(
+        displayName = "Midnight",
+        helpText = "True near-black dark mode with high-contrast card borders—ideal " +
+            "for OLED screens and low-light battery savings."
     ),
-    MintTinted(
-        displayName = "Organic Mint",
-        description = "Soft emerald-tinted Material 3 surfaces"
+    Sage(
+        displayName = "Sage",
+        helpText = "Soft botanical mint-tinted surfaces for a calmer, warmer Material look."
     )
 }
 
@@ -47,14 +50,16 @@ enum class SurfacePalettePreset(val displayName: String, val description: String
  * All presets are paired with non-color cues (icons, text labels, and stroke patterns) so color is
  * never the sole indicator of status or sleep stage.
  */
-enum class HealthPalettePreset(val displayName: String, val description: String) {
-    TealAmberCoral(
-        displayName = "Teal · Amber · Coral",
-        description = "Okabe-Ito-inspired status scale with Indigo, Violet, Sky, and Amber sleep stages"
+enum class HealthPalettePreset(val displayName: String, val helpText: String) {
+    Spectrum(
+        displayName = "Spectrum",
+        helpText = "Colorblind-safe teal, amber, and coral status hues paired with " +
+            "indigo-to-amber sleep stage steps."
     ),
-    BlueGoldOrange(
-        displayName = "Blue · Gold · Orange",
-        description = "Strict red-free status scale reserving coral-rose exclusively for heart rate and vitals"
+    Horizon(
+        displayName = "Horizon",
+        helpText = "Red-free blue, gold, and warm orange status scale—reserves rose " +
+            "tones strictly for heart rate and vitals."
     )
 }
 
@@ -63,7 +68,7 @@ enum class HealthPalettePreset(val displayName: String, val description: String)
  */
 @Immutable
 data class HealthThemeConfig(
-    val surfacePreset: SurfacePalettePreset = SurfacePalettePreset.NeutralSlate,
-    val healthPalettePreset: HealthPalettePreset = HealthPalettePreset.TealAmberCoral,
+    val surfacePreset: SurfacePalettePreset = SurfacePalettePreset.Slate,
+    val healthPalettePreset: HealthPalettePreset = HealthPalettePreset.Spectrum,
     val isDark: Boolean = false
 )

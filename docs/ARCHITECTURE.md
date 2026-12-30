@@ -64,13 +64,13 @@ The project is organized into decoupled **Kotlin Multiplatform** modules (`commo
 ```text
 Health-is-Wealth/
 ├── androidApp/                   # [Initialized] Thin Android app wrapper (MainActivity, manifest, resources, signing, R8, updater)
-├── composeApp/                   # [Initialized] Shared Compose Multiplatform KMP library, Navigation 3 shell, AppContainer DI
+├── composeApp/                   # [Initialized] Shared Compose Multiplatform KMP library, adaptive Navigation 3 shell (bar/rail), AppContainer DI
 │   ├── src/commonMain/           # Shared App composable & root navigation wiring
 │   └── src/iosMain/              # iOS mainViewController() ComposeUIViewController entrypoint
 ├── iosApp/                       # [Initialized] Thin Xcode project hosting the compiled KMP ComposeApp framework
 ├── core/
 │   ├── domain/                   # [Initialized] commonMain: Canonical models, time/provenance contracts, HealthConnection, scoring
-│   ├── designsystem/             # [Initialized] Shared Compose theme presets, colorblind-safe tokens, tnum typography, accessible UI primitives (charts in Step 5)
+│   ├── designsystem/             # [Initialized] Shared Compose theme presets, colorblind-safe tokens, tnum typography, foldable adaptive layouts & UI primitives (charts in Step 5)
 │   ├── security/                 # [Planned] expect/actual SecretStore (DataStore + Tink / Android Keystore; iOS Keychain)
 │   ├── database/                 # [Planned] SQLDelight schemas (.sq/.sqm), generated queries, platform drivers, migration verification
 │   ├── network/                  # [Planned] Shared Ktor client (OkHttp / Darwin), serialization, error mapping, 429 rate-limit backoff

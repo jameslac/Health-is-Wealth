@@ -43,14 +43,14 @@ data class HealthSemanticColors(
 )
 
 internal val LocalHealthSemanticColors = staticCompositionLocalOf {
-    healthSemanticColors(preset = HealthPalettePreset.TealAmberCoral, darkTheme = false)
+    healthSemanticColors(preset = HealthPalettePreset.Spectrum, darkTheme = false)
 }
 
 internal fun healthSemanticColors(preset: HealthPalettePreset, darkTheme: Boolean): HealthSemanticColors =
     when (preset) {
-        HealthPalettePreset.TealAmberCoral ->
+        HealthPalettePreset.Spectrum ->
             if (darkTheme) tealAmberCoralDarkTokens else tealAmberCoralLightTokens
-        HealthPalettePreset.BlueGoldOrange ->
+        HealthPalettePreset.Horizon ->
             if (darkTheme) blueGoldOrangeDarkTokens else blueGoldOrangeLightTokens
     }
 

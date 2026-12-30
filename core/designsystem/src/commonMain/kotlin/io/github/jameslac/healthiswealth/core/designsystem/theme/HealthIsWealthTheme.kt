@@ -52,8 +52,8 @@ object HealthTheme {
 @Composable
 fun HealthIsWealthTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    surfacePreset: SurfacePalettePreset = SurfacePalettePreset.NeutralSlate,
-    healthPalettePreset: HealthPalettePreset = HealthPalettePreset.TealAmberCoral,
+    surfacePreset: SurfacePalettePreset = SurfacePalettePreset.Slate,
+    healthPalettePreset: HealthPalettePreset = HealthPalettePreset.Spectrum,
     content: @Composable () -> Unit
 ) {
     val colorScheme = surfaceColorScheme(preset = surfacePreset, darkTheme = darkTheme)

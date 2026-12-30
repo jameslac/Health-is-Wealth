@@ -3,10 +3,13 @@ package io.github.jameslac.healthiswealth.core.designsystem
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import io.github.jameslac.healthiswealth.core.designsystem.component.HealthWindowWidthClass
 import io.github.jameslac.healthiswealth.core.designsystem.component.buildMetricSpeechSummary
 import io.github.jameslac.healthiswealth.core.designsystem.foundation.HealthCategory
 import io.github.jameslac.healthiswealth.core.designsystem.foundation.HealthStatus
 import io.github.jameslac.healthiswealth.core.designsystem.foundation.SleepStageType
+import io.github.jameslac.healthiswealth.core.designsystem.theme.AppThemeMode
 import io.github.jameslac.healthiswealth.core.designsystem.theme.DefaultHealthNumericTypography
 import io.github.jameslac.healthiswealth.core.designsystem.theme.HealthPalettePreset
 import io.github.jameslac.healthiswealth.core.designsystem.theme.HealthToneColors
@@ -19,6 +22,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -102,12 +106,44 @@ class DesignSystemTokensTest {
     }
 
     @Test
-    fun healthPalettePresetsProvideDistinctColorblindSafeStatusScales() {
-        val tealLight = healthSemanticColors(HealthPalettePreset.TealAmberCoral, darkTheme = false)
-        val blueLight = healthSemanticColors(HealthPalettePreset.BlueGoldOrange, darkTheme = false)
+    fun healthPalettePresetsAndThemeHelpTextAreDistinctAndDescriptive() {
+        val spectrumLight = healthSemanticColors(HealthPalettePreset.Spectrum, darkTheme = false)
+        val horizonLight = healthSemanticColors(HealthPalettePreset.Horizon, darkTheme = false)
 
-        assertNotEquals(tealLight.statusOptimal.accent, blueLight.statusOptimal.accent)
-        assertNotEquals(tealLight.statusAttention.accent, blueLight.statusAttention.accent)
+        assertNotEquals(spectrumLight.statusOptimal.accent, horizonLight.statusOptimal.accent)
+        assertNotEquals(spectrumLight.statusAttention.accent, horizonLight.statusAttention.accent)
+
+        for (mode in AppThemeMode.entries) {
+            assertTrue(mode.displayName.isNotBlank())
+            assertTrue(mode.helpText.isNotBlank())
+        }
+        for (surface in SurfacePalettePreset.entries) {
+            assertTrue(surface.displayName.isNotBlank())
+            assertTrue(surface.helpText.isNotBlank())
+        }
+        for (palette in HealthPalettePreset.entries) {
+            assertTrue(palette.displayName.isNotBlank())
+            assertTrue(palette.helpText.isNotBlank())
+        }
+        assertTrue(SurfacePalettePreset.Midnight.helpText.contains("OLED"))
+    }
+
+    @Test
+    fun windowWidthClassesAdaptBetweenFoldedCoverAndUnfoldedInnerDisplays() {
+        val foldedCover = HealthWindowWidthClass.fromWidth(390.dp)
+        assertEquals(HealthWindowWidthClass.Compact, foldedCover)
+        assertFalse(foldedCover.useTwoColumnLayout)
+        assertFalse(foldedCover.useNavigationRail)
+
+        val unfoldedInner = HealthWindowWidthClass.fromWidth(720.dp)
+        assertEquals(HealthWindowWidthClass.Medium, unfoldedInner)
+        assertTrue(unfoldedInner.useTwoColumnLayout)
+        assertTrue(unfoldedInner.useNavigationRail)
+
+        val expandedLandscape = HealthWindowWidthClass.fromWidth(900.dp)
+        assertEquals(HealthWindowWidthClass.Expanded, expandedLandscape)
+        assertTrue(expandedLandscape.useTwoColumnLayout)
+        assertTrue(expandedLandscape.useNavigationRail)
     }
 
     @Test

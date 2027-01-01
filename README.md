@@ -57,7 +57,7 @@ xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
   - [`.github/workflows/ios-quality.yml`](.github/workflows/ios-quality.yml) runs SwiftLint (fast-fail) and unsigned iOS Simulator `xcodebuild` in a single macOS job when `iosApp/` changes.
   - [`.github/workflows/kotlin-quality.yml`](.github/workflows/kotlin-quality.yml) runs `ktlint` and `detekt` (with `io.nlopez.compose.rules`).
   - [`.github/workflows/repo-checks.yml`](.github/workflows/repo-checks.yml) runs Gitleaks, sensitive-file checks, `actionlint`, and `shellcheck`.
-- **Android Installation & Updates**: [`.github/workflows/release.yml`](.github/workflows/release.yml) builds signed release APKs and AABs on `vX.Y.Z` tags or manual dispatch, and the Android app includes a built-in **App Updates** card with a **Stable** vs. **Preview (Open PRs)** channel toggle so you can update Stable in place or install any open PR's side-by-side `.debug` preview build directly inside the app. See [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) for setup instructions.
+- **Android Installation & Updates**: [`.github/workflows/release.yml`](.github/workflows/release.yml) builds signed release APKs and AABs on `vX.Y.Z` tags or manual dispatch. Production builds (**Health is Wealth**) check exclusively for signed **Stable** updates in place, while debug builds (**Health is Wealth (Debug)**) additionally include a **Preview (Open PRs)** channel for updating or switching between open PR `.debug` preview builds side-by-side. See [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) for setup instructions.
 - **iOS Installation & Updates**: See [`docs/IOS_SETUP.md`](docs/IOS_SETUP.md) for `$0` Personal Team iPhone installation and Wi-Fi update instructions.
 
 ## Security, Contributing & License

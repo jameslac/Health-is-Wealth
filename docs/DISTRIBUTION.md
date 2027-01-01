@@ -8,14 +8,14 @@ This document explains how **Health is Wealth** is built, signed, installed on y
 
 | Method | Cost | Update Experience on Phone | Tradeoffs & Notes |
 | --- | --- | --- | --- |
-| **GitHub Releases + Built-In Updater** *(Chosen default: Stable & PR Previews)* | **$0** | Switch between **Stable** and **Preview (Open PRs)** right inside the app to update Stable in place or install any open PR's `.debug` preview build side-by-side. | Zero third-party updater app needed; one-time Android "Install unknown apps" toggle on your phone. See **Android Developer Verification (2026–2027)** below. |
+| **GitHub Releases + Built-In Updater** *(Chosen default: Stable & PR Previews)* | **$0** | Update **Stable** in place from **Health is Wealth**, and use **Preview (Open PRs)** inside **Health is Wealth (Debug)** to install or switch between open PR `.debug` preview builds side-by-side. | Zero third-party updater app needed; one-time Android "Install unknown apps" toggle on your phone. See **Android Developer Verification (2026–2027)** below. |
 | **GitHub Releases + Obtainium** | **$0** | Obtainium polls GitHub Releases in the background and prompts for updates. | Handy if you already use Obtainium for other apps, though Obtainium itself may face sideloading friction in 2027 if its developer doesn't register. |
 | **Google Play Console — Internal Testing Track** | **$25** one-time | **Fully automatic** native Play Store updates with zero extra prompts. | Up to 100 invited testers (e.g., just your Google account). Note: Google's **12 testers for 14 days** rule only applies to **Production** access, *not* Internal Testing. |
 | **Direct USB / Wireless ADB** | **$0** | Manual install from your laptop (`android run` or `adb install`). | Fast for local debugging and bypasses sideloading restrictions, but requires a computer connection for every update. |
 
 ### Recommended Choice
 
-- **Primary Setup: GitHub Releases + Built-In Updater ($0)** — supports both **Stable** releases (automated by [`.github/workflows/release.yml`](../.github/workflows/release.yml)) and **Preview (Open PRs)** side-by-side `.debug` builds (automated by [`.github/workflows/android-ci.yml`](../.github/workflows/android-ci.yml) + [`.github/workflows/pr-preview-cleanup.yml`](../.github/workflows/pr-preview-cleanup.yml) and `GitHubReleaseAppUpdater`).
+- **Primary Setup: GitHub Releases + Built-In Updater ($0)** — **Health is Wealth** (`release`) checks exclusively for signed **Stable** releases (automated by [`.github/workflows/release.yml`](../.github/workflows/release.yml)), while **Health is Wealth (Debug)** additionally exposes the **Preview (Open PRs)** channel for side-by-side `.debug` builds (automated by [`.github/workflows/android-ci.yml`](../.github/workflows/android-ci.yml) + [`.github/workflows/pr-preview-cleanup.yml`](../.github/workflows/pr-preview-cleanup.yml) and `GitHubReleaseAppUpdater`).
 - **Android Developer Verification (2026–2027 Note)**: Google began enforcing Developer Verification regionally in Sept 2026, with a global rollout starting **January 2027**. On certified Android devices, unverified sideloaded APKs require either a 24-hour "Advanced Flow" bypass or ADB/Shizuku. To keep **$0** direct APK updates smooth without the 24-hour flow, register `io.github.jameslac.healthiswealth` (and `io.github.jameslac.healthiswealth.debug` if testing PR previews) under Google's free **Android Developer Console "Limited Distribution" account** (no $25 fee, no government ID required—just a Google account with 2-Step Verification and a payments profile for name/address confirmation), which supports direct distribution to up to **20–50 personal devices**.
 - **If moving to public Google Play later**: Remove `REQUEST_INSTALL_PACKAGES` from `AndroidManifest.xml` (Google Play restricts self-updating APKs) and upload the signed `.aab` artifact built by `release.yml` to Play Console.
 
@@ -118,17 +118,17 @@ Encode `health-is-wealth-preview.jks` to base64 (`base64 -i health-is-wealth-pre
    - *(Optional)* Verify provenance of any downloaded APK with `gh attestation verify health-is-wealth-v0.1.0.apk --repo jameslac/Health-is-Wealth`.
 2. **Initial Install & In-Place Updates**:
    - Install `health-is-wealth-v0.1.0.apk` once from GitHub Releases.
-   - For subsequent releases (e.g., `v0.1.1`), open **Health is Wealth**, keep the **Stable** channel chip selected, and tap **Check for Updates → Download & Install v0.1.1**.
+   - For subsequent releases (e.g., `v0.1.1`), open **Health is Wealth**, go to **Settings → Check for Updates**, and tap **Check for Updates → Download & Install v0.1.1** (production builds only allow Stable updates and never show PR preview options).
 
 ### Preview (Open PRs) Channel (`io.github.jameslac.healthiswealth.debug`)
 
 1. **Automatic Rolling `pr-<number>` Prereleases**:
    - Whenever a non-docs same-repo pull request opens or pushes new commits, `android-ci.yml` builds `:androidApp:assembleDebug` (`io.github.jameslac.healthiswealth.debug`) with `versionCode = github.run_number` and publishes/updates a rolling `--prerelease` GitHub Release tagged `pr-<number>` (`--latest=false`, so Stable `/releases/latest` is never affected) containing the unzipped `health-is-wealth-pr-<number>-debug.apk` and `SHA256SUMS.txt`.
    - When the PR is merged or closed, [`.github/workflows/pr-preview-cleanup.yml`](../.github/workflows/pr-preview-cleanup.yml) automatically deletes the `pr-<number>` GitHub Release and git tag.
-2. **Installing & Switching Between Open PRs Inside the App**:
-   - Open **Health is Wealth** (or **Health is Wealth (Debug)**) on your Android phone.
-   - In the **App Updates (GitHub Releases)** card, tap **Preview (Open PRs)** → **Load Open PR Previews**.
-   - Select any open PR from the list and tap **Download & Install PR #\<number\> (.debug)** (or **Update .debug to PR #\<number\>**). It installs side-by-side as **Health is Wealth (Debug)** without modifying your Stable app.
+2. **Installing & Switching Between Open PRs Inside `Health is Wealth (Debug)`**:
+   - **First-time `.debug` install on a phone**: Download any `health-is-wealth-pr-<number>-debug.apk` once from GitHub Releases (or run `adb install` / `android run`), which installs side-by-side as **Health is Wealth (Debug)** without modifying your Stable app.
+   - **Updating or switching PRs**: Open **Health is Wealth (Debug)**, go to **Settings → Check for Updates**, keep **Preview (Open PRs)** selected, and tap **Load Open PR Previews**.
+   - Select any open PR from the list and tap **Update .debug to PR #\<number\>** (or **Reinstall PR #\<number\> (.debug)**).
    - **Switching to an older PR build**: If you currently have a newer PR preview installed (e.g., `build 48`) and select an older open PR whose last CI run was `build 44`, Android blocks `versionCode` downgrades on `.debug`. The card automatically detects this and displays an **Open Debug App Info to Uninstall** button so you can uninstall `Health is Wealth (Debug)` (leaving Stable untouched) and immediately install the older PR preview—or you can re-run CI on that PR to give it a higher `run_number`.
 
 ---

@@ -42,14 +42,20 @@ import io.github.jameslac.healthiswealth.core.domain.UpdateCheckResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
+private const val PREVIEW_CHANNEL_DISABLED_ERROR =
+    "PR preview builds are only available in Debug builds."
+
 @Stable
-private class AppUpdateCardController(
+internal class AppUpdateCardController(
     private val scope: CoroutineScope,
     private val currentVersionCode: Int,
     val appUpdater: AppUpdater,
+    val allowPreviewChannel: Boolean,
     initialChannel: UpdateChannel
 ) {
-    var selectedChannel by mutableStateOf(initialChannel)
+    var selectedChannel by mutableStateOf(
+        if (allowPreviewChannel) initialChannel else UpdateChannel.STABLE
+    )
         private set
     var updateState by mutableStateOf<AppUpdateUiState>(AppUpdateUiState.Idle)
         private set
@@ -63,7 +69,8 @@ private class AppUpdateCardController(
         get() = updateState is AppUpdateUiState.Checking || updateState is AppUpdateUiState.Downloading
 
     fun switchChannel(channel: UpdateChannel) {
-        if (!isBusy && channel != selectedChannel) {
+        val isAllowedChannel = channel == UpdateChannel.STABLE || allowPreviewChannel
+        if (!isBusy && isAllowedChannel && channel != selectedChannel) {
             selectedChannel = channel
             pendingRelease = null
             val existingPreviews = cachedPreviews
@@ -77,7 +84,7 @@ private class AppUpdateCardController(
 
     fun dismissError() {
         val existingPreviews = cachedPreviews
-        updateState = if (selectedChannel == UpdateChannel.PREVIEW && existingPreviews != null) {
+        updateState = if (allowPreviewChannel && selectedChannel == UpdateChannel.PREVIEW && existingPreviews != null) {
             existingPreviews
         } else {
             AppUpdateUiState.Idle
@@ -99,17 +106,25 @@ private class AppUpdateCardController(
     }
 
     fun checkPreviewUpdates() {
-        scope.launch {
-            updateState = AppUpdateUiState.Checking
-            updateState = mapPreviewResult(appUpdater.checkForPreviewReleases())
+        if (!allowPreviewChannel) {
+            updateState = AppUpdateUiState.Error(PREVIEW_CHANNEL_DISABLED_ERROR)
+        } else {
+            scope.launch {
+                updateState = AppUpdateUiState.Checking
+                updateState = mapPreviewResult(appUpdater.checkForPreviewReleases())
+            }
         }
     }
 
     fun installRelease(release: ReleaseCandidate) {
-        scope.launch {
-            pendingRelease = release
-            updateState = AppUpdateUiState.Downloading(release.tagName)
-            updateState = appUpdater.downloadAndInstall(release)
+        if (!allowPreviewChannel && release.channel != UpdateChannel.STABLE) {
+            updateState = AppUpdateUiState.Error(PREVIEW_CHANNEL_DISABLED_ERROR)
+        } else {
+            scope.launch {
+                pendingRelease = release
+                updateState = AppUpdateUiState.Downloading(release.tagName)
+                updateState = appUpdater.downloadAndInstall(release)
+            }
         }
     }
 
@@ -148,12 +163,17 @@ fun AppUpdateCard(
     val scope = rememberCoroutineScope()
     val defaultChannel = if (isRunningDebugBuild) UpdateChannel.PREVIEW else UpdateChannel.STABLE
     var savedChannelName by rememberSaveable(isRunningDebugBuild) { mutableStateOf(defaultChannel.name) }
-    val resolvedChannel = UpdateChannel.entries.firstOrNull { it.name == savedChannelName } ?: defaultChannel
-    val controller = remember(currentVersionCode, appUpdater) {
+    val resolvedChannel = if (isRunningDebugBuild) {
+        UpdateChannel.entries.firstOrNull { it.name == savedChannelName } ?: defaultChannel
+    } else {
+        UpdateChannel.STABLE
+    }
+    val controller = remember(currentVersionCode, isRunningDebugBuild, appUpdater) {
         AppUpdateCardController(
             scope = scope,
             currentVersionCode = currentVersionCode,
             appUpdater = appUpdater,
+            allowPreviewChannel = isRunningDebugBuild,
             initialChannel = resolvedChannel
         )
     }
@@ -164,17 +184,21 @@ fun AppUpdateCard(
     ) {
         SectionHeader(
             title = "App Updates",
-            subtitle = "Stable releases & side-by-side PR preview builds via GitHub Releases"
+            subtitle = if (controller.allowPreviewChannel) {
+                "Stable releases & side-by-side PR preview builds via GitHub Releases"
+            } else {
+                "Signed in-place updates via GitHub Releases"
+            }
         )
         val errorState = controller.updateState as? AppUpdateUiState.Error
         if (errorState != null) {
             ErrorBanner(
                 title = "Update check failed",
                 message = errorState.message,
-                onRetry = if (controller.selectedChannel == UpdateChannel.STABLE) {
-                    controller::checkStableUpdates
-                } else {
+                onRetry = if (controller.allowPreviewChannel && controller.selectedChannel == UpdateChannel.PREVIEW) {
                     controller::checkPreviewUpdates
+                } else {
+                    controller::checkStableUpdates
                 },
                 onDismiss = controller::dismissError
             )
@@ -190,23 +214,25 @@ fun AppUpdateCard(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                UpdateChannelSelector(
-                    selectedChannel = controller.selectedChannel,
-                    enabled = !controller.isBusy,
-                    onSelectChannel = { channel ->
-                        savedChannelName = channel.name
-                        controller.switchChannel(channel)
-                    }
-                )
+                if (controller.allowPreviewChannel) {
+                    UpdateChannelSelector(
+                        selectedChannel = controller.selectedChannel,
+                        enabled = !controller.isBusy,
+                        onSelectChannel = { channel ->
+                            savedChannelName = channel.name
+                            controller.switchChannel(channel)
+                        }
+                    )
+                }
                 Text(
                     text = AppUpdateStatusFormatter.format(controller.updateState, controller.selectedChannel),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (controller.selectedChannel == UpdateChannel.STABLE) {
-                    StableChannelActions(controller = controller)
-                } else {
+                if (controller.allowPreviewChannel && controller.selectedChannel == UpdateChannel.PREVIEW) {
                     PreviewChannelSection(controller = controller)
+                } else {
+                    StableChannelActions(controller = controller)
                 }
             }
         }

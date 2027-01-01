@@ -69,7 +69,7 @@ Health-is-Wealth/
 │   └── src/iosMain/              # iOS mainViewController() ComposeUIViewController entrypoint
 ├── iosApp/                       # [Initialized] Thin Xcode project hosting the compiled KMP ComposeApp framework
 ├── core/
-│   ├── domain/                   # [Initialized] commonMain: Canonical models, time/provenance contracts, HealthConnection, scoring
+│   ├── domain/                   # [Initialized] commonMain: Two-Tier canonical models, CapturedTimeZone/WakeDateAttribution, DataProvenance & HealthDataDeduplicator, HealthConnection, HealthRepository, SynthesizedPillarCalculator, 5-profile FakeHealthRepository & Konsist tests
 │   ├── designsystem/             # [Initialized] Shared Compose theme presets, colorblind-safe tokens, tnum typography, foldable adaptive layouts & UI primitives (visual craft & charts in Steps 4–5)
 │   ├── security/                 # [Planned] expect/actual SecretStore (DataStore + Tink / Android Keystore; iOS Keychain)
 │   ├── database/                 # [Planned] SQLDelight schemas (.sq/.sqm), generated queries, platform drivers, migration verification
@@ -80,7 +80,7 @@ Health-is-Wealth/
 │   │                             # Deferred optional fallback: GarminUnofficialAdapter (if ever needed for non-Personal-API metrics)
 │   ├── polar/                    # Official Polar AccessLink API (OAuth2: HR, sleep, Nightly Recharge, workouts)
 │   ├── apple-health/             # iosMain: On-device Apple HealthKit foreground bridge ($0 Personal Team compatible)
-│   ├── fitbit/                   # Fitbit Web API integration (for Fitbit users)
+│   ├── fitbit/                   # Google Health / Fitbit Web API integration (Daily Readiness, Cardio Load, Sleep Score, Resilience)
 │   └── health-connect/           # androidMain: On-device Android Health Connect bridge (including sideloaded-APK rationale & BAL rules)
 ├── feature/                      # [Planned]
 │   ├── dashboard/                # Daily overview, signature pillar & radial/bar visuals, customizable metric pillars & pinned top-bar quick-stat badges, accessible trend charts & drill-downs
@@ -93,17 +93,17 @@ Health-is-Wealth/
 
 ### Build Toolchain
 
-- **Build Stack**: Gradle `9.9.4` (Kotlin DSL, committed wrapper `./gradlew` in `gradle/wrapper/gradle-wrapper.properties`, Version Catalog in `gradle/libs.versions.toml`), AGP `9.5.3` (`com.android.application` in `:androidApp` with built-in Kotlin; `com.android.kotlin.multiplatform.library` in `:composeApp`), Kotlin `2.5.0`, Compose Multiplatform `1.13.0`, Navigation 3 (`org.jetbrains.androidx.navigation3:navigation3-ui`, `1.2.0`), Multiplatform Lifecycle ViewModel (`2.11.0`), `kotlinx-serialization` (`1.13.0`), Android `minSdk = 31` (Android 12+, native SQLite `3.32.2+` and `dataExtractionRules`) / `compileSdk = 37.2` (Build Tools `37.0.0`) / `targetSdk = 36`, iOS targets `iosArm64` + `iosSimulatorArm64` (static `ComposeApp` framework), JVM 17. *(Exact dependency versions live in `gradle/libs.versions.toml` and `gradle/wrapper/gradle-wrapper.properties`.)*
+- **Build Stack**: Gradle `9.9.4` (Kotlin DSL, committed wrapper `./gradlew` in `gradle/wrapper/gradle-wrapper.properties`, Version Catalog in `gradle/libs.versions.toml`), AGP `9.5.3` (`com.android.application` in `:androidApp` with built-in Kotlin; `com.android.kotlin.multiplatform.library` in `:composeApp`), Kotlin `2.5.0` (with stdlib `kotlin.time.Instant`), Compose Multiplatform `1.13.0`, Navigation 3 (`org.jetbrains.androidx.navigation3:navigation3-ui`, `1.2.0`), Multiplatform Lifecycle ViewModel (`2.11.0`), `kotlinx-serialization` (`1.13.0`), `kotlinx-datetime` (`0.9.1`), `kotlinx-coroutines` (`1.11.0`), Konsist (`1.0.0-beta.1`), Android `minSdk = 31` (Android 12+, native SQLite `3.32.2+` and `dataExtractionRules`) / `compileSdk = 37.2` (Build Tools `37.0.0`) / `targetSdk = 36`, iOS targets `iosArm64` + `iosSimulatorArm64` (static `ComposeApp` framework), JVM 17. *(Exact dependency versions live in `gradle/libs.versions.toml` and `gradle/wrapper/gradle-wrapper.properties`.)*
 
 ---
 
 ## 3. Solving the "Different Wearables, Different Metrics" Problem
 
-A core architectural challenge is that Garmin, Polar, Apple Health, Fitbit, and Whoop conceptualize health metrics differently:
+A core architectural challenge is that Garmin, Polar, Google Health (Pixel Watch / Fitbit), Apple Health, and Whoop conceptualize health metrics differently:
 - **Garmin** has *Body Battery* (a continuous 0–100 energy curve that drains and recharges all day), *Stress* (0–100 continuous), and *Training Readiness* (note: `Training Readiness` is not currently exposed by the official Garmin Personal API).
 - **Polar** has *Nightly Recharge* (combining *ANS Charge* from overnight HRV/HR/breathing + *Sleep Charge*) and *Cardio Load*.
-- **Apple Health** acts primarily as a high-fidelity aggregator of raw physiological samples and workouts across Apple Watch and third-party apps.
-- **Fitbit** has a single morning *Daily Readiness Score* and *Sleep Score*.
+- **Google Health (Pixel Watch / Fitbit)** has a morning *Daily Readiness Score* (`0–100`), daily *Cardio Load* points toward a personalized weekly cardio target, *Sleep Score* (`0–100`), and Mental Wellbeing *Resilience*, while syncing on-device with Android Health Connect and Apple Health.
+- **Apple Health** (and **Android Health Connect**) act primarily as high-fidelity OS aggregators of raw physiological samples and workouts across first-party watches and third-party apps.
 - **Whoop** organizes everything into three daily buckets: *Recovery %*, *Day Strain (0–21)*, and *Sleep Performance*.
 
 If we hardcode our app strictly around one vendor's model, other wearables feel broken—or we throw away vendor-specific strengths (like real-time Body Battery drain or Polar's ANS Charge).
@@ -112,27 +112,28 @@ If we hardcode our app strictly around one vendor's model, other wearables feel 
 
 We solve this by separating **what happened physiologically (Tier 1)** from **how it is interpreted (Tier 2)**, governed by four core ingestion and modeling rules:
 1. **Always Capture Granular Raw Data First**: Integrations pull and persist all available raw time-series and summary biometrics (including `.FIT` streams and raw payload snapshots) so we can experiment with new calculations, baselines, and visualizations retroactively without losing fidelity.
-2. **Preserve Unmodified Vendor Metrics Alongside Custom Views**: We never overwrite or discard a vendor's native score during ingestion. The UI can display unmodified vendor data (e.g., exact Garmin Body Battery or Polar Nightly Recharge) right alongside our own custom visualizations and derived calculations.
-3. **Explicit Timezone & Wake-Date Attribution (`kotlinx-datetime`)**: Every sample/session records an exact `Instant` plus the capture UTC offset / IANA timezone ID alongside a canonical `LocalDate`. Overnight `SleepSession`s and morning recovery metrics attribute consistently to the **wake date**, preventing rolling 7d/30d baseline drift across travel and DST transitions.
-4. **First-Class Multi-Source Provenance & Deduplication**: Every Tier 1 record stores `sourceId` and external provider IDs from day one. `:core:data` applies deterministic overlap deduplication (e.g., matching workout start/duration windows when Garmin Connect also writes workouts into Apple Health) and user-configurable per-metric source priority.
+2. **Preserve Unmodified Vendor Metrics Alongside Custom Views**: We never overwrite or discard a vendor's native score during ingestion. The UI can display unmodified vendor data (e.g., exact Garmin Body Battery, Polar Nightly Recharge, or Google Health Daily Readiness & Cardio Load) right alongside our own custom visualizations and derived calculations.
+3. **Explicit Timezone & Wake-Date Attribution (`kotlin.time.Instant` + `kotlinx-datetime`)**: Every sample/session records an exact `Instant` plus a `CapturedTimeZone` (exact capture UTC offset in seconds + optional IANA timezone ID) alongside a canonical `LocalDate`. Overnight `SleepSession`s and morning recovery metrics attribute consistently to the **wake date** (`WakeDateAttribution`), preventing rolling 7d/30d calendar baseline drift across travel and 23h/25h DST transitions.
+4. **First-Class Multi-Source Provenance & Deduplication**: Every Tier 1 record stores `DataProvenance` (`sourceId`, optional external provider ID, `capturedAt`, `CapturedTimeZone`, `SourceKind`, and `originAppOrDevice`) from day one. `HealthDataDeduplicator` applies deterministic overlap deduplication (e.g., matching workout start/duration windows when Garmin Connect also writes workouts into Apple Health, without merging same-source brick sessions) and user-configurable per-domain `SourcePriorityPolicy`.
 
-#### Tier 1: Universal Raw Biometrics & Local Profile (`core:domain:model:biometrics`)
+#### Tier 1: Universal Raw Biometrics & Local Profile (`core:domain:model:biometrics` & `core:domain:model:profile`)
 Every integration maps its raw sensor data into these universal models:
-- `HeartRateSample` & `DailyHeartRateSummary` (Resting HR, min/max, continuous time-series)
-- `HrvSummary` (Overnight RMSSD average, 7-day rolling baseline, nightly timeline)
-- `SleepSession` (Start/end `Instant`s, wake-date `LocalDate`, total duration, Light / Deep / REM / Awake stages, sleep need vs. actual)
-- `ActivityRecord` (Workout type, duration, HR zones, calories, GPS/power/cadence from JSON & `.FIT` streams, `sourceId` + external ID)
-- `DailyVitals` (Steps, active calories, respiration rate, SpO2, skin temperature delta)
-- `AthleteProfile` (Local fallback max/resting HR or custom HR zones, target sleep need, and metric/imperial unit preferences)
+- `HeartRateSample` & `DailyHeartRateSummary` (Resting HR, min/max/average, continuous time-series)
+- `HrvSummary` & `HrvSample` (Overnight RMSSD average, optional vendor 7-day baseline/band, nightly timeline)
+- `SleepSession`, `SleepStageBreakdown` & `SleepStageInterval` (Start/end `Instant`s + onset/wake `CapturedTimeZone`s, wake-date `LocalDate`, primary vs. nap flag, total/in-bed duration, Light / Deep / REM / Awake stages, efficiency, sleep need vs. actual)
+- `ActivityRecord`, `HeartRateZoneDuration` & `ActivityTimeSeriesPoint` (Workout type, duration, HR zones, calories, distance, power/cadence/speed/elevation from JSON & `.FIT` streams, `DataProvenance`)
+- `DailyVitals` (Steps, active calories, distance, respiration rate, SpO2, skin temperature delta, VO2max)
+- `AthleteProfile` (Local fallback max/resting HR or custom 5-zone `HeartRateZoneConfig`, target sleep need, metric/imperial `UnitPreferences`, ordered pinned top-bar quick-stat metric IDs, and 1–3 customizable middle primary tab destinations)
 
 #### Tier 2: Vendor-Native & App-Synthesized Signals (`core:domain:model:signals`)
 Instead of forcing one rigid formula, Tier 2 supports **Hybrid Signals**:
 1. **Unmodified Vendor-Native Signals (`VendorMetric`)**:
-   - Connections declare what native scores they provide via a `Capability` set (e.g., `SUPPORTS_CONTINUOUS_ENERGY` for Garmin Body Battery, `SUPPORTS_NIGHTLY_RECHARGE` for Polar).
-   - Stored unmodified alongside raw biometrics so a user can always inspect the exact metric reported by their wearable app.
+   - Connections declare what native scores they provide via a `Capability` set (e.g., `SUPPORTS_CONTINUOUS_ENERGY` for Garmin Body Battery, `SUPPORTS_NIGHTLY_RECHARGE` for Polar, `SUPPORTS_DAILY_READINESS` & `SUPPORTS_VENDOR_CARDIO_LOAD` for Google Health).
+   - Stored unmodified alongside raw biometrics so a user can always inspect the exact metric, scale, status band, and intraday curve reported by their wearable app.
 2. **App-Synthesized Pillars & Custom Visualizations (`SynthesizedSummary`)**:
-   - Open, transparent calculators inside `core:domain` that derive high-level daily pillars (Recovery, Energy, Load) on-the-fly from Tier 1 raw biometrics + `AthleteProfile` fallbacks.
+   - Open, transparent calculators inside `core:domain` (`SynthesizedPillarCalculator` + `RollingBaselineCalculator`) that derive three universal `0–100` daily pillars (**Recovery**, **Sleep**, and **Load**) on-the-fly from Tier 1 raw biometrics + `AthleteProfile` fallbacks—avoiding fabricated intraday energy drain curves on raw-only sources that lack daytime stress/HRV streams, and degrading gracefully (`PillarBand.INSUFFICIENT_DATA` / `null` score) on empty days.
    - Because Tier 1 raw data is persisted locally, formulas and UI visualizations can evolve at any time without re-syncing historical data.
+   - In Demo Data Mode, `FakeHealthRepository` synthesizes deterministic 30-day histories across five switchable `DemoVendorProfile`s (`GARMIN`, `POLAR`, `GOOGLE_HEALTH`, `APPLE_HEALTH` raw-only, and `GARMIN_AND_APPLE_HEALTH_OVERLAP`).
 
 ---
 
@@ -142,8 +143,9 @@ Every wearable integration implements the `HealthConnection` interface in `core:
 
 ```kotlin
 interface HealthConnection {
-    val id: String                      // e.g., "garmin_personal", "polar", "apple_health", "fitbit", "health_connect"
+    val id: String                      // e.g., "garmin_personal", "polar", "google_health", "apple_health", "health_connect"
     val displayName: String
+    val sourceKind: SourceKind          // DIRECT_VENDOR vs. OS_AGGREGATOR
     val capabilities: Set<Capability>   // Declares which Tier 1 & Tier 2 data types this source provides
 
     suspend fun verifyCredentials(): ConnectionStatus
@@ -229,7 +231,8 @@ Because this is a private-first project shared among technical friends rather th
 #### Phase 1 — Kotlin Quality (`.github/workflows/kotlin-quality.yml`), KMP Build & PR Previews (`.github/workflows/android-ci.yml`, `.github/workflows/pr-preview-cleanup.yml`) & Release (`.github/workflows/release.yml`)
 - **Kotlin Formatting (ktlint)**: Standalone ktlint CLI (pinned + SHA-256 verified) reading `.editorconfig` without Gradle plugin coupling.
 - **Static Analysis (detekt + Compose rules)**: Standalone detekt CLI (`2.0.0-alpha.8`, pinned + SHA-256 verified) over the whole repo with configuration in `config/detekt/detekt.yml` and the SHA-256-verified `io.nlopez.compose.rules` (`0.7.0`) plugin JAR loaded via `--plugins` for Compose best practices (`CompositionLocalAllowlist`, `ViewModelForwarding`, `RememberMissing`, `MutableStateAutoboxing`, `ModifierMissing`, `PreviewPublic`).
-- **Android Build, Test, Lint & PR Previews (`.github/workflows/android-ci.yml` & `.github/workflows/pr-preview-cleanup.yml`)**: `android` job (`permissions: contents: read`) runs `./gradlew :core:domain:jvmTest :core:designsystem:testAndroidHostTest :composeApp:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :androidApp:assembleDebug :androidApp:assembleRelease` + `apksigner verify` on the debug APK (skipping pure Markdown/docs-only commits via `paths-ignore`), optionally signing `buildTypes.debug` with `ANDROID_PREVIEW_KEYSTORE_*` and `APP_VERSION_CODE=${{ github.run_number }}` on non-Dependabot same-repo PRs while keeping production release secrets strictly isolated in the `release` environment. A downstream `publish-pr-preview` job (without `actions/checkout` or PR code execution) publishes/updates a rolling `--prerelease` GitHub Release `pr-<number>` with the unzipped debug APK, and `.github/workflows/pr-preview-cleanup.yml` deletes `pr-<number>` and its tag when the PR closes. Android manifest enforces `minSdk = 31`, `allowBackup="false"`, `usesCleartextTraffic="false"`, `data_extraction_rules.xml`, `backup_rules.xml`, and explicit `<queries>` limited to `io.github.jameslac.healthiswealth` and `io.github.jameslac.healthiswealth.debug`.
+- **Architecture Boundary Tests (`Konsist` `1.0.0-beta.1`, `ArchitectureBoundaryKonsistTest` in `:core:domain:jvmTest`)**: Scans production sources across nested modules to enforce `:core:domain` platform/UI purity (zero `android.*`, `androidx.*`, `org.jetbrains.compose.*`, `platform.*`, `kotlinx.cinterop.*`, network/DB, or outer-layer imports), deterministic demo hygiene (no `kotlin.random.*` in `:core:domain.demo`), `:core:designsystem` decoupling, and `:feature:*` / `:integrations:*` module isolation.
+- **Android Build, Test, Manifest Security, Lint & PR Previews (`.github/workflows/android-ci.yml` & `.github/workflows/pr-preview-cleanup.yml`)**: `android` job (`permissions: contents: read`) runs `./gradlew :core:domain:jvmTest :core:designsystem:testAndroidHostTest :composeApp:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :androidApp:assembleDebug :androidApp:assembleRelease` + `apksigner verify` on the debug APK (skipping pure Markdown/docs-only commits via `paths-ignore`), optionally signing `buildTypes.debug` with `ANDROID_PREVIEW_KEYSTORE_*` and `APP_VERSION_CODE=${{ github.run_number }}` on non-Dependabot same-repo PRs while keeping production release secrets strictly isolated in the `release` environment. A downstream `publish-pr-preview` job (without `actions/checkout` or PR code execution) publishes/updates a rolling `--prerelease` GitHub Release `pr-<number>` with the unzipped debug APK, and `.github/workflows/pr-preview-cleanup.yml` deletes `pr-<number>` and its tag when the PR closes. `AndroidManifestSecurityTest` (`:androidApp:testDebugUnitTest`) verifies source, merged debug, and merged release `AndroidManifest.xml` files plus `data_extraction_rules.xml` and `backup_rules.xml` to enforce `minSdk = 31`, `allowBackup="false"`, `usesCleartextTraffic="false"`, full local-domain backup/transfer exclusions, non-exported `ContentProvider`s, non-debuggable release manifests, and explicit `<queries>` limited to `io.github.jameslac.healthiswealth` and `io.github.jameslac.healthiswealth.debug`.
 - **iOS Kotlin Targets (`.github/workflows/android-ci.yml`, `ios-kotlin` job on `macos-latest`)**: Runs `./gradlew :core:domain:iosSimulatorArm64Test :core:designsystem:compileKotlinIosArm64 :core:designsystem:compileKotlinIosSimulatorArm64 :core:designsystem:iosSimulatorArm64Test :composeApp:compileKotlinIosArm64 :composeApp:compileKotlinIosSimulatorArm64 :composeApp:iosSimulatorArm64Test :composeApp:linkDebugFrameworkIosSimulatorArm64` (expanded with each new KMP module's `:iosSimulatorArm64Test` task as modules land).
 - **Signed Android Releases (`.github/workflows/release.yml`)**: Triggered on `vX.Y.Z` tags or manual `workflow_dispatch`, scoped to the protected `release` GitHub Actions Environment. Signs both APK (verified with `apksigner`, accompanied by `SHA256SUMS.txt` and `actions/attest-build-provenance`) and AAB.
 
@@ -243,10 +246,9 @@ Because this is a private-first project shared among technical friends rather th
 - GitHub Code Security features (Secret Scanning + Push Protection, Dependabot alerts/security updates, Private Vulnerability Reporting, and CodeQL) complement the repository workflows.
 
 #### Phase 2 — Activated as Specific Modules & Systems Land
-- **Architecture Boundary Tests (`Konsist`)**:
-  - *Step 3 (`:core:domain`)*: `commonMain` purity (zero `android.*`/`androidx.*`/`platform.*`/Compose imports) + Android manifest security assertions (`allowBackup="false"`, `usesCleartextTraffic="false"`, `dataExtractionRules`).
+- **Additional Architecture & Privacy Boundary Tests (`Konsist`)**:
   - *Step 6 (`:core:security`)*: Secret-storage & logging guards (no plain-prefs secrets; no raw `android.util.Log` in `:core:security` or `:integrations:*`).
-  - *Steps 9 / 10 (`:integrations:*`)*: Integration isolation (`:integrations:*` decoupled from `:feature:*` and each other; every integration implements `HealthConnection`).
+  - *Steps 9 / 10 (`:integrations:*`)*: Every wearable integration implements `HealthConnection`.
   - *Step 12 (`:feature:ai-coach`)*: AI privacy boundary (`:feature:ai-coach` sends only `HealthContextAssembler` snapshots; AI keys strictly in `SecretStore`).
   - *Step 13 (`:feature:challenges`)*: Challenge privacy boundary (allowlisted aggregate/E2EE score payloads only; hub URLs and device keys strictly in `SecretStore`).
 - **SQLDelight Schema & Migration Validator** (Step 7, `:core:database`): tracked `.sq` schemas and `.sqm` migrations verified by `verifySqlDelightMigration` plus JVM/iOS SQLite migration tests.

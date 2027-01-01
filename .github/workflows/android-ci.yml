@@ -133,7 +133,7 @@ jobs:
             exit 1
           fi
 
-      - name: Run unit tests
+      - name: Run unit, Konsist architecture & manifest security tests
         run: ./gradlew :core:domain:jvmTest :core:designsystem:testAndroidHostTest :composeApp:testAndroidHostTest :androidApp:testDebugUnitTest --stacktrace
 
       - name: Run Android Lint

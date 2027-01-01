@@ -14,7 +14,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -34,6 +33,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.jameslac.healthiswealth.core.designsystem.component.ErrorBanner
+import io.github.jameslac.healthiswealth.core.designsystem.component.HealthSegmentedControl
 import io.github.jameslac.healthiswealth.core.designsystem.component.SectionHeader
 import io.github.jameslac.healthiswealth.core.domain.PreviewCheckResult
 import io.github.jameslac.healthiswealth.core.domain.ReleaseCandidate
@@ -219,25 +219,15 @@ private fun UpdateChannelSelector(
     enabled: Boolean,
     onSelectChannel: (UpdateChannel) -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        FilterChip(
-            selected = selectedChannel == UpdateChannel.STABLE,
-            onClick = { onSelectChannel(UpdateChannel.STABLE) },
-            enabled = enabled,
-            label = { Text("Stable") },
-            modifier = Modifier.weight(1f)
-        )
-        FilterChip(
-            selected = selectedChannel == UpdateChannel.PREVIEW,
-            onClick = { onSelectChannel(UpdateChannel.PREVIEW) },
-            enabled = enabled,
-            label = { Text("Preview (Open PRs)") },
-            modifier = Modifier.weight(1f)
-        )
-    }
+    HealthSegmentedControl(
+        options = UpdateChannel.entries,
+        selectedOption = selectedChannel,
+        optionLabel = { channel ->
+            if (channel == UpdateChannel.STABLE) "Stable" else "Preview (Open PRs)"
+        },
+        onOptionSelect = onSelectChannel,
+        enabled = enabled
+    )
 }
 
 @Composable

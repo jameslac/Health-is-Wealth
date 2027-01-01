@@ -87,19 +87,30 @@ class ArchitectureBoundaryKonsistTest {
     }
 
     @Test
-    fun `feature modules remain isolated from integrations raw database and sibling features`() {
+    fun `feature modules remain isolated from app shell demo fakes integrations raw database and sibling features`() {
         val featureFiles = Konsist
             .scopeFromProduction()
             .files
             .filter { it.moduleName.startsWith("feature/") }
+        assertTrue(featureFiles.isNotEmpty(), "Expected non-empty :feature:* production scope.")
 
-        featureFiles.assertFalse(strict = false) { file ->
+        val forbiddenAppAndDemoPrefixes = listOf(
+            "$ROOT_PKG.integrations.",
+            "$ROOT_PKG.core.database.",
+            "$ROOT_PKG.core.domain.demo.",
+            "$ROOT_PKG.navigation.",
+            "$ROOT_PKG.screens.",
+            "$ROOT_PKG.settings.",
+            "$ROOT_PKG.di.",
+            "$ROOT_PKG.update."
+        )
+
+        featureFiles.assertFalse { file ->
             val ownFeatureSlug = file.moduleName.removePrefix("feature/").substringBefore("/")
                 .replace("-", "")
             file.imports.any { importDecl ->
                 val name = importDecl.name
-                name.startsWith("$ROOT_PKG.integrations.") ||
-                    name.startsWith("$ROOT_PKG.core.database.") ||
+                forbiddenImportPrefixesMatch(name, forbiddenAppAndDemoPrefixes) ||
                     (
                         name.startsWith("$ROOT_PKG.feature.") &&
                             !name.removePrefix("$ROOT_PKG.feature.")

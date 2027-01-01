@@ -134,7 +134,7 @@ jobs:
           fi
 
       - name: Run unit, Konsist architecture & manifest security tests
-        run: ./gradlew :core:domain:jvmTest :core:designsystem:testAndroidHostTest :composeApp:testAndroidHostTest :androidApp:testDebugUnitTest --stacktrace
+        run: ./gradlew :core:domain:jvmTest :core:designsystem:testAndroidHostTest :feature:dashboard:testAndroidHostTest :composeApp:testAndroidHostTest :androidApp:testDebugUnitTest --stacktrace
 
       - name: Run Android Lint
         run: ./gradlew :androidApp:lintDebug --stacktrace
@@ -321,6 +321,9 @@ jobs:
             :core:designsystem:compileKotlinIosArm64 \
             :core:designsystem:compileKotlinIosSimulatorArm64 \
             :core:designsystem:iosSimulatorArm64Test \
+            :feature:dashboard:compileKotlinIosArm64 \
+            :feature:dashboard:compileKotlinIosSimulatorArm64 \
+            :feature:dashboard:iosSimulatorArm64Test \
             :composeApp:compileKotlinIosArm64 \
             :composeApp:compileKotlinIosSimulatorArm64 \
             :composeApp:iosSimulatorArm64Test \

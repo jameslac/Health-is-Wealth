@@ -17,10 +17,16 @@ import io.github.jameslac.healthiswealth.core.designsystem.theme.AppThemeMode
 import io.github.jameslac.healthiswealth.core.designsystem.theme.HealthIsWealthTheme
 import io.github.jameslac.healthiswealth.core.designsystem.theme.HealthPalettePreset
 import io.github.jameslac.healthiswealth.core.designsystem.theme.SurfacePalettePreset
+import io.github.jameslac.healthiswealth.core.designsystem.theme.TodayLayoutPreset
 import io.github.jameslac.healthiswealth.core.designsystem.theme.isDarkTheme
 import io.github.jameslac.healthiswealth.core.domain.AppBuildInfo
+import io.github.jameslac.healthiswealth.core.domain.demo.DemoVendorProfile
 import io.github.jameslac.healthiswealth.di.AppContainer
 import io.github.jameslac.healthiswealth.di.DefaultAppContainer
+import io.github.jameslac.healthiswealth.feature.dashboard.DashboardPreviewMode
+import io.github.jameslac.healthiswealth.feature.dashboard.TodayDemoChipUiModel
+import io.github.jameslac.healthiswealth.feature.dashboard.TodayViewModel
+import io.github.jameslac.healthiswealth.feature.dashboard.ui.TodayRouteScreen
 import io.github.jameslac.healthiswealth.navigation.AdaptiveNavigationShell
 import io.github.jameslac.healthiswealth.navigation.AppNavigator
 import io.github.jameslac.healthiswealth.navigation.ChallengesRoute
@@ -29,6 +35,7 @@ import io.github.jameslac.healthiswealth.navigation.MetricDetailRoute
 import io.github.jameslac.healthiswealth.navigation.MoreRoute
 import io.github.jameslac.healthiswealth.navigation.MoreSectionRoute
 import io.github.jameslac.healthiswealth.navigation.OnboardingRoute
+import io.github.jameslac.healthiswealth.navigation.QuickStatBadgeItem
 import io.github.jameslac.healthiswealth.navigation.SettingsAboutRoute
 import io.github.jameslac.healthiswealth.navigation.SettingsAppearanceRoute
 import io.github.jameslac.healthiswealth.navigation.SettingsDataOnboardingRoute
@@ -40,12 +47,12 @@ import io.github.jameslac.healthiswealth.navigation.TrendsRoute
 import io.github.jameslac.healthiswealth.navigation.WorkoutDetailRoute
 import io.github.jameslac.healthiswealth.navigation.rememberAppNavigationState
 import io.github.jameslac.healthiswealth.screens.DEFAULT_DEMO_QUICK_STATS
+import io.github.jameslac.healthiswealth.screens.DemoControlsBottomSheet
 import io.github.jameslac.healthiswealth.screens.MetricDetailShellScreen
 import io.github.jameslac.healthiswealth.screens.MoreSectionShellScreen
 import io.github.jameslac.healthiswealth.screens.MoreShellScreen
 import io.github.jameslac.healthiswealth.screens.OnboardingScreen
 import io.github.jameslac.healthiswealth.screens.ReservedDestinationShellScreen
-import io.github.jameslac.healthiswealth.screens.TodayShellScreen
 import io.github.jameslac.healthiswealth.screens.TrendsShellScreen
 import io.github.jameslac.healthiswealth.screens.WorkoutDetailShellScreen
 import io.github.jameslac.healthiswealth.settings.SettingsAboutScreen
@@ -53,28 +60,64 @@ import io.github.jameslac.healthiswealth.settings.SettingsAppearanceRouteScreen
 import io.github.jameslac.healthiswealth.settings.SettingsDataOnboardingRouteScreen
 import io.github.jameslac.healthiswealth.settings.SettingsRouteScreen
 import io.github.jameslac.healthiswealth.settings.SettingsUpdatesScreen
+import io.github.jameslac.healthiswealth.settings.shortVendorLabel
 import io.github.jameslac.healthiswealth.update.AppUpdater
 import io.github.jameslac.healthiswealth.update.UnsupportedAppUpdater
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 
 /**
  * Shared Compose Multiplatform entrypoint wiring [AppContainer], [HealthIsWealthTheme],
- * type-safe Navigation 3 per-tab + Settings sub-menu back stacks, persistent quick-stat badges,
- * and the adaptive foldable bar/rail shell.
+ * type-safe Navigation 3 per-tab + Settings sub-menu back stacks, `TODAY`-anchored persistent
+ * quick-stat badges from `HealthRepository`, `:feature:dashboard`, and the adaptive bar/rail shell.
  */
 @Composable
 fun App(appContainer: AppContainer, modifier: Modifier = Modifier) {
     val themeSettings by appContainer.themeSettingsRepository.settings.collectAsState()
     val onboardingState by appContainer.onboardingSessionRepository.state.collectAsState()
+    val demoVendorProfile by appContainer.demoHealthRepository.vendorProfile.collectAsState()
 
-    SyncThemeWithSaveableState(appContainer = appContainer)
+    SyncSessionWithSaveableState(appContainer = appContainer)
 
     val navigationState = rememberAppNavigationState()
     val navigator = remember(navigationState) { AppNavigator(navigationState) }
+    val jumpToTodayRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
+    val todayScrollToTop = remember(navigator) {
+        navigator.reselectEvents
+            .filter { it == TopLevelDestination.Today }
+            .map {}
+    }
+    val previewModeFlow = remember(appContainer) {
+        appContainer.onboardingSessionRepository.state
+            .map { it.dashboardPreviewMode }
+            .distinctUntilChanged()
+    }
+    val liveQuickStatsFlow = remember(appContainer) {
+        TodayViewModel.observeTodayQuickStats(appContainer.healthRepository).map { items ->
+            items.map { item ->
+                QuickStatBadgeItem(
+                    metricId = item.metricId,
+                    shortLabel = item.shortLabel,
+                    value = item.value,
+                    category = item.category,
+                    status = item.status,
+                    spokenSummary = item.spokenSummary
+                )
+            }
+        }
+    }
+    val liveQuickStats by liveQuickStatsFlow.collectAsState(initial = DEFAULT_DEMO_QUICK_STATS)
+
+    var isViewingPastDate by rememberSaveable { mutableStateOf(false) }
+    var showDemoSheet by rememberSaveable { mutableStateOf(false) }
+    val activeFeedLabel = shortVendorLabel(demoVendorProfile)
 
     val navEntryProvider: (NavKey) -> NavEntry<NavKey> = remember(
         appContainer,
         navigator,
-        onboardingState.entryMode
+        activeFeedLabel
     ) {
         entryProvider {
             entry<OnboardingRoute> {
@@ -92,18 +135,32 @@ fun App(appContainer: AppContainer, modifier: Modifier = Modifier) {
                 )
             }
             entry<TodayRoute> {
-                TodayShellScreen(
-                    appName = appContainer.buildInfo.appName,
-                    entryMode = onboardingState.entryMode,
+                TodayRouteScreen(
+                    healthRepository = appContainer.healthRepository,
                     onMetricClick = { metricId ->
                         navigator.navigate(MetricDetailRoute(metricId = metricId))
                     },
-                    onOpenOnboarding = navigator::openOnboarding,
-                    reselectEvents = navigator.reselectEvents
+                    onWorkoutClick = { workoutId ->
+                        navigator.navigate(WorkoutDetailRoute(workoutId = workoutId))
+                    },
+                    demoChip = TodayDemoChipUiModel(
+                        activeFeedLabel = activeFeedLabel,
+                        onOpenDemoControls = { showDemoSheet = true }
+                    ),
+                    previewModeFlow = previewModeFlow,
+                    onResetPreviewMode = {
+                        appContainer.onboardingSessionRepository.setDashboardPreviewMode(
+                            DashboardPreviewMode.Live
+                        )
+                    },
+                    jumpToTodayRequests = jumpToTodayRequests,
+                    scrollToTopRequests = todayScrollToTop,
+                    onViewingPastDateChange = { isPast -> isViewingPastDate = isPast }
                 )
             }
             entry<TrendsRoute> {
                 TrendsShellScreen(
+                    healthRepository = appContainer.healthRepository,
                     onMetricClick = { metricId ->
                         navigator.navigate(MetricDetailRoute(metricId = metricId))
                     },
@@ -130,12 +187,14 @@ fun App(appContainer: AppContainer, modifier: Modifier = Modifier) {
                     onSelectSection = { sectionId ->
                         navigator.navigate(MoreSectionRoute(sectionId = sectionId))
                     },
+                    sourcesCountSummary = activeFeedLabel,
                     reselectEvents = navigator.reselectEvents
                 )
             }
             entry<MoreSectionRoute> { route ->
                 MoreSectionShellScreen(
                     sectionId = route.sectionId,
+                    healthRepository = appContainer.healthRepository,
                     onMetricClick = { metricId ->
                         navigator.navigate(MetricDetailRoute(metricId = metricId))
                     },
@@ -183,12 +242,14 @@ fun App(appContainer: AppContainer, modifier: Modifier = Modifier) {
             entry<MetricDetailRoute> { route ->
                 MetricDetailShellScreen(
                     metricId = route.metricId,
+                    healthRepository = appContainer.healthRepository,
                     onBack = { navigator.goBack() }
                 )
             }
             entry<WorkoutDetailRoute> { route ->
                 WorkoutDetailShellScreen(
                     workoutId = route.workoutId,
+                    healthRepository = appContainer.healthRepository,
                     onBack = { navigator.goBack() }
                 )
             }
@@ -198,15 +259,31 @@ fun App(appContainer: AppContainer, modifier: Modifier = Modifier) {
     HealthIsWealthTheme(
         darkTheme = themeSettings.themeMode.isDarkTheme(),
         surfacePreset = themeSettings.surfacePreset,
-        healthPalettePreset = themeSettings.healthPalettePreset
+        healthPalettePreset = themeSettings.healthPalettePreset,
+        todayLayoutPreset = themeSettings.todayLayoutPreset
     ) {
         AdaptiveNavigationShell(
             navigationState = navigationState,
             navigator = navigator,
-            quickStats = DEFAULT_DEMO_QUICK_STATS,
+            quickStats = liveQuickStats,
             entryProvider = navEntryProvider,
+            isViewingPastDate = isViewingPastDate,
+            onJumpToToday = {
+                navigator.selectTab(TopLevelDestination.Today)
+                jumpToTodayRequests.tryEmit(Unit)
+            },
             modifier = modifier
         )
+
+        if (showDemoSheet) {
+            DemoControlsBottomSheet(
+                selectedProfile = demoVendorProfile,
+                previewMode = onboardingState.dashboardPreviewMode,
+                onSelectProfile = appContainer.demoHealthRepository::setVendorProfile,
+                onSelectPreviewMode = appContainer.onboardingSessionRepository::setDashboardPreviewMode,
+                onDismiss = { showDemoSheet = false }
+            )
+        }
     }
 }
 
@@ -234,16 +311,19 @@ fun App(
 }
 
 /**
- * Mirrors in-memory [AppContainer.themeSettingsRepository] selections into [rememberSaveable]
- * during Milestone 1 so theme choices survive Android process death prior to Milestone 2 local
- * database persistence.
+ * Mirrors in-memory [AppContainer.themeSettingsRepository] and Demo feed selections into
+ * [rememberSaveable] during Milestone 1 so theme and feed choices survive Android process death
+ * prior to Milestone 2 local database persistence.
  */
 @Composable
-private fun SyncThemeWithSaveableState(appContainer: AppContainer) {
+private fun SyncSessionWithSaveableState(appContainer: AppContainer) {
     val current by appContainer.themeSettingsRepository.settings.collectAsState()
+    val currentVendor by appContainer.demoHealthRepository.vendorProfile.collectAsState()
     var savedThemeMode by rememberSaveable { mutableStateOf(current.themeMode.name) }
     var savedSurfacePreset by rememberSaveable { mutableStateOf(current.surfacePreset.name) }
     var savedHealthPalette by rememberSaveable { mutableStateOf(current.healthPalettePreset.name) }
+    var savedTodayLayout by rememberSaveable { mutableStateOf(current.todayLayoutPreset.name) }
+    var savedVendorProfile by rememberSaveable { mutableStateOf(currentVendor.name) }
 
     LaunchedEffect(appContainer) {
         AppThemeMode.entries.firstOrNull { it.name == savedThemeMode }
@@ -255,12 +335,20 @@ private fun SyncThemeWithSaveableState(appContainer: AppContainer) {
         HealthPalettePreset.entries.firstOrNull { it.name == savedHealthPalette }
             ?.takeIf { it != current.healthPalettePreset }
             ?.let(appContainer.themeSettingsRepository::setHealthPalettePreset)
+        TodayLayoutPreset.entries.firstOrNull { it.name == savedTodayLayout }
+            ?.takeIf { it != current.todayLayoutPreset }
+            ?.let(appContainer.themeSettingsRepository::setTodayLayoutPreset)
+        DemoVendorProfile.entries.firstOrNull { it.name == savedVendorProfile }
+            ?.takeIf { it != currentVendor }
+            ?.let(appContainer.demoHealthRepository::setVendorProfile)
     }
 
-    LaunchedEffect(current) {
+    LaunchedEffect(current, currentVendor) {
         savedThemeMode = current.themeMode.name
         savedSurfacePreset = current.surfacePreset.name
         savedHealthPalette = current.healthPalettePreset.name
+        savedTodayLayout = current.todayLayoutPreset.name
+        savedVendorProfile = currentVendor.name
     }
 }
 

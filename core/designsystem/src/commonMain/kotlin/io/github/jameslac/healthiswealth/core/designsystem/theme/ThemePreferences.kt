@@ -64,11 +64,36 @@ enum class HealthPalettePreset(val displayName: String, val helpText: String) {
 }
 
 /**
+ * Theme Section 3 — Selectable visual layout preset for the `Today` dashboard.
+ *
+ * Scoped specifically to `Today`'s Hero synthesis and vital micro-visual presentation while inner
+ * drill-downs, `Trends`, `More`, and `Settings` share a unified grouped-inset & segmented-pill aesthetic.
+ */
+enum class TodayLayoutPreset(val displayName: String, val helpText: String) {
+    Editorial(
+        displayName = "Editorial",
+        helpText = "Unboxed focal Recovery arc paired with horizontal Sleep & Load meters, " +
+            "7-day trailing mini-sparkbars, and clean hairline rules."
+    ),
+    Chrono(
+        displayName = "Chrono",
+        helpText = "Precision triple open radial dials, horizontal 7-day baseline range pins, " +
+            "and recessed hairline instrument panels."
+    ),
+    Bento(
+        displayName = "Bento",
+        helpText = "High-density 3-up Bento pillar tiles, borderless tonal telemetry blocks, " +
+            "and 4-up secondary vital micro-chips."
+    )
+}
+
+/**
  * Active resolved configuration exposed via [HealthTheme.config].
  */
 @Immutable
 data class HealthThemeConfig(
     val surfacePreset: SurfacePalettePreset = SurfacePalettePreset.Slate,
     val healthPalettePreset: HealthPalettePreset = HealthPalettePreset.Spectrum,
+    val todayLayoutPreset: TodayLayoutPreset = TodayLayoutPreset.Editorial,
     val isDark: Boolean = false
 )

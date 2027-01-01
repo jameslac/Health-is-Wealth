@@ -16,5 +16,6 @@ data class QuickStatBadgeItem(
     val shortLabel: String,
     val value: String,
     val category: HealthCategory,
-    val status: HealthStatus
+    val status: HealthStatus,
+    val spokenSummary: String? = null
 )

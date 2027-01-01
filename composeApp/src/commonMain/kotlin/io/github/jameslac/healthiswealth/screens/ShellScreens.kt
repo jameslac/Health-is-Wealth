@@ -1,10 +1,7 @@
 package io.github.jameslac.healthiswealth.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,163 +10,46 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.jameslac.healthiswealth.core.designsystem.component.AdaptiveCardGrid
 import io.github.jameslac.healthiswealth.core.designsystem.component.AdaptivePageContainer
 import io.github.jameslac.healthiswealth.core.designsystem.component.EmptyState
+import io.github.jameslac.healthiswealth.core.designsystem.component.GroupedInsetSection
 import io.github.jameslac.healthiswealth.core.designsystem.component.HealthMetricCard
+import io.github.jameslac.healthiswealth.core.designsystem.component.HealthSegmentedControl
 import io.github.jameslac.healthiswealth.core.designsystem.component.SectionHeader
-import io.github.jameslac.healthiswealth.core.designsystem.component.StatusBadge
 import io.github.jameslac.healthiswealth.core.designsystem.foundation.HealthCategory
 import io.github.jameslac.healthiswealth.core.designsystem.foundation.HealthIcons
-import io.github.jameslac.healthiswealth.core.designsystem.foundation.HealthStatus
-import io.github.jameslac.healthiswealth.core.designsystem.theme.HealthIsWealthTheme
-import io.github.jameslac.healthiswealth.di.DataEntryMode
+import io.github.jameslac.healthiswealth.core.domain.repository.HealthRepository
 import io.github.jameslac.healthiswealth.navigation.TopLevelDestination
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.minus
 
 private val TREND_WINDOWS: List<String> = listOf("7D", "30D", "90D")
 
 /**
- * Step 2 (`#23`) shell screen for `TodayRoute` prior to full `:feature:dashboard` implementation
- * in Step 4 (`#25`). Preserves clickable synthetic `HealthMetricCard` samples so per-tab back
- * stacks and foldable bar/rail transitions are immediately verifiable on device.
+ * Shell screen for `TrendsRoute` using [HealthSegmentedControl] (`7D / 30D / 90D`) and live
+ * [HealthRepository] snapshots ahead of Step 5 (`#26`) shared Canvas charts.
  */
-@Composable
-fun TodayShellScreen(
-    appName: String,
-    entryMode: DataEntryMode,
-    onMetricClick: (String) -> Unit,
-    onOpenOnboarding: () -> Unit,
-    modifier: Modifier = Modifier,
-    reselectEvents: Flow<TopLevelDestination> = emptyFlow()
-) {
-    val scrollState = rememberScrollState()
-    LaunchedEffect(reselectEvents) {
-        reselectEvents.collect { destination ->
-            if (destination == TopLevelDestination.Today) {
-                scrollState.animateScrollTo(0)
-            }
-        }
-    }
-
-    AdaptivePageContainer(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(scrollState)
-    ) { widthClass ->
-        val useTwoColumns = widthClass.useTwoColumnLayout
-
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
-        ) {
-            StatusBadge(
-                status = HealthStatus.Neutral,
-                label = entryMode.badgeLabel
-            )
-
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = "Today",
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = "$appName · Daily synthesis & vitals shell (tap any card to drill down)",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            DemoModeBannerCard(
-                entryMode = entryMode,
-                onOpenOnboarding = onOpenOnboarding
-            )
-
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SectionHeader(
-                    title = "Key Daily Signals (Synthetic Sample)",
-                    subtitle = "Tabular numerals (tnum) + non-color status icons and drill-downs"
-                )
-                AdaptiveCardGrid(
-                    useTwoColumns = useTwoColumns,
-                    cards = SYNTHETIC_DEMO_METRICS.map { sample ->
-                        {
-                            HealthMetricCard(
-                                title = sample.title,
-                                value = sample.value,
-                                unit = sample.unit,
-                                category = sample.category,
-                                status = sample.status,
-                                statusLabel = sample.statusLabel,
-                                deltaText = sample.deltaText,
-                                subtitle = sample.subtitle,
-                                onClick = { onMetricClick(sample.id) }
-                            )
-                        }
-                    }
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-    }
-}
-
-@Composable
-private fun DemoModeBannerCard(entryMode: DataEntryMode, onOpenOnboarding: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = entryMode.summaryText,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            OutlinedButton(onClick = onOpenOnboarding) {
-                Text("First-Run Welcome")
-            }
-        }
-    }
-}
-
-/**
- * Step 2 (`#23`) shell screen for `TrendsRoute` (rolling baselines & workout log) prior to Step 5
- * (`#26`) shared Canvas charts. Includes saveable window selection (`7D`/`30D`/`90D`) and workout
- * drill-downs to verify independent per-tab state preservation.
- */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TrendsShellScreen(
+    healthRepository: HealthRepository,
     onMetricClick: (String) -> Unit,
     onWorkoutClick: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -177,6 +57,8 @@ fun TrendsShellScreen(
 ) {
     val scrollState = rememberScrollState()
     var selectedWindow by rememberSaveable { mutableStateOf(TREND_WINDOWS.first()) }
+    var activeMetrics by remember { mutableStateOf(SYNTHETIC_DEMO_METRICS) }
+    var recentWorkouts by remember { mutableStateOf(SYNTHETIC_DEMO_WORKOUTS) }
 
     LaunchedEffect(reselectEvents) {
         reselectEvents.collect { destination ->
@@ -186,7 +68,21 @@ fun TrendsShellScreen(
         }
     }
 
+    LaunchedEffect(healthRepository, selectedWindow) {
+        val latest = healthRepository.getLatestDate()
+        val profile = healthRepository.getAthleteProfile()
+        val today = healthRepository.getDailySnapshot(latest)
+        activeMetrics = LiveRepositoryDrillDownResolver.buildCatalogMetrics(today, profile).take(4)
+        val history = healthRepository.getSnapshotsInRange(latest.minus(6, DateTimeUnit.DAY), latest)
+        recentWorkouts = history
+            .sortedByDescending { it.date }
+            .flatMap { it.workouts }
+            .take(4)
+            .map { LiveRepositoryDrillDownResolver.mapWorkoutSample(it, profile) }
+    }
+
     AdaptivePageContainer(
+        verticalPadding = 20.dp,
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
@@ -197,40 +93,36 @@ fun TrendsShellScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = "Trends",
                     style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "Rolling biometric baselines & workout log (Canvas charts land in #26)",
-                    style = MaterialTheme.typography.bodyLarge,
+                    text = "Rolling biometric baselines & recent sessions (Canvas charts arrive in #26)",
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                for (window in TREND_WINDOWS) {
-                    FilterChip(
-                        selected = window == selectedWindow,
-                        onClick = { selectedWindow = window },
-                        label = { Text("$window Window") }
-                    )
-                }
-            }
+            HealthSegmentedControl(
+                options = TREND_WINDOWS,
+                selectedOption = selectedWindow,
+                optionLabel = { it },
+                onOptionSelect = { selectedWindow = it },
+                useTabularNumerals = true
+            )
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SectionHeader(
                     title = "$selectedWindow Rolling Baselines",
-                    subtitle = "Tap a metric to test Trends tab back-stack isolation"
+                    subtitle = "Tap any factor to inspect its $selectedWindow breakdown"
                 )
                 AdaptiveCardGrid(
                     useTwoColumns = useTwoColumns,
-                    cards = SYNTHETIC_DEMO_METRICS.take(2).map { sample ->
+                    cards = activeMetrics.map { sample ->
                         {
                             HealthMetricCard(
                                 title = "${sample.title} ($selectedWindow)",
@@ -239,7 +131,7 @@ fun TrendsShellScreen(
                                 category = sample.category,
                                 status = sample.status,
                                 deltaText = sample.deltaText,
-                                subtitle = "Tap for $selectedWindow breakdown",
+                                subtitle = sample.subtitle,
                                 onClick = { onMetricClick(sample.id) }
                             )
                         }
@@ -247,28 +139,30 @@ fun TrendsShellScreen(
                 )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SectionHeader(
-                    title = "Recent Workouts",
-                    subtitle = "Tap a session to inspect workout drill-down routing"
-                )
-                AdaptiveCardGrid(
-                    useTwoColumns = useTwoColumns,
-                    cards = SYNTHETIC_DEMO_WORKOUTS.map { workout ->
-                        {
-                            HealthMetricCard(
-                                title = workout.title,
-                                value = workout.duration,
-                                category = HealthCategory.Load,
-                                status = workout.status,
-                                statusLabel = workout.statusLabel,
-                                deltaText = workout.deltaText,
-                                subtitle = workout.subtitle,
-                                onClick = { onWorkoutClick(workout.id) }
-                            )
+            if (recentWorkouts.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SectionHeader(
+                        title = "Recent Workouts",
+                        subtitle = "Tap a session to inspect workout drill-down details"
+                    )
+                    AdaptiveCardGrid(
+                        useTwoColumns = useTwoColumns,
+                        cards = recentWorkouts.map { workout ->
+                            {
+                                HealthMetricCard(
+                                    title = workout.title,
+                                    value = workout.duration,
+                                    category = HealthCategory.Load,
+                                    status = workout.status,
+                                    statusLabel = workout.statusLabel,
+                                    deltaText = workout.deltaText,
+                                    subtitle = workout.subtitle,
+                                    onClick = { onWorkoutClick(workout.id) }
+                                )
+                            }
                         }
-                    }
-                )
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -277,15 +171,44 @@ fun TrendsShellScreen(
 }
 
 /**
- * Drill-down screen for `MetricDetailRoute(metricId)`.
+ * Drill-down screen for `MetricDetailRoute(metricId)` resolving live [HealthRepository] metric and
+ * vendor-signal IDs ahead of `#26` Canvas trend charts.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MetricDetailShellScreen(metricId: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
-    val sample = SYNTHETIC_DEMO_METRICS.firstOrNull { it.id == metricId }
+fun MetricDetailShellScreen(
+    metricId: String,
+    healthRepository: HealthRepository,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     var selectedWindow by rememberSaveable(metricId) { mutableStateOf(TREND_WINDOWS[1]) }
+    var resolvedSample by remember(metricId) {
+        mutableStateOf(SYNTHETIC_DEMO_METRICS.firstOrNull { it.id == metricId })
+    }
+    var loaded by remember(metricId) { mutableStateOf(false) }
+
+    LaunchedEffect(healthRepository, metricId) {
+        val latest = healthRepository.getLatestDate()
+        val profile = healthRepository.getAthleteProfile()
+        val today = healthRepository.getDailySnapshot(latest)
+        val todayMatch = LiveRepositoryDrillDownResolver.resolveMetricById(metricId, today, profile)
+        if (todayMatch != null) {
+            resolvedSample = todayMatch
+        } else {
+            // Check 30d history for date-suffixed VendorMetric IDs tapped from a historical day
+            val history = healthRepository.getSnapshotsInRange(latest.minus(29, DateTimeUnit.DAY), latest)
+            val historicMatch = history.firstNotNullOfOrNull { day ->
+                day.vendorMetrics.firstOrNull { it.id == metricId }?.let {
+                    LiveRepositoryDrillDownResolver.resolveMetricById(metricId, day, profile)
+                }
+            }
+            resolvedSample = historicMatch
+        }
+        loaded = true
+    }
 
     AdaptivePageContainer(
+        verticalPadding = 20.dp,
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
@@ -294,23 +217,19 @@ fun MetricDetailShellScreen(metricId: String, onBack: () -> Unit, modifier: Modi
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
+            val sample = resolvedSample
             DrillDownTopBar(
-                title = sample?.title ?: "Metric Detail ($metricId)",
+                title = sample?.title ?: "Metric Detail",
                 onBack = onBack
             )
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                for (window in TREND_WINDOWS) {
-                    FilterChip(
-                        selected = window == selectedWindow,
-                        onClick = { selectedWindow = window },
-                        label = { Text(window) }
-                    )
-                }
-            }
+            HealthSegmentedControl(
+                options = TREND_WINDOWS,
+                selectedOption = selectedWindow,
+                optionLabel = { it },
+                onOptionSelect = { selectedWindow = it },
+                useTabularNumerals = true
+            )
 
             if (sample != null) {
                 HealthMetricCard(
@@ -323,14 +242,14 @@ fun MetricDetailShellScreen(metricId: String, onBack: () -> Unit, modifier: Modi
                     deltaText = sample.deltaText,
                     subtitle = sample.subtitle
                 )
-                DetailExplanationCard(
+                DetailExplanationSection(
                     heading = "Two-Tier Domain Breakdown",
                     body = sample.detailNotes
                 )
-            } else {
+            } else if (loaded) {
                 EmptyState(
-                    title = "Synthetic sample not found",
-                    description = "No preview sample matches metric ID '$metricId'.",
+                    title = "Metric not available in active feed",
+                    description = "No biometric or vendor signal matches ID '$metricId' in the current feed.",
                     actionLabel = "Go Back",
                     onActionClick = onBack
                 )
@@ -340,13 +259,31 @@ fun MetricDetailShellScreen(metricId: String, onBack: () -> Unit, modifier: Modi
 }
 
 /**
- * Drill-down screen for `WorkoutDetailRoute(workoutId)`.
+ * Drill-down screen for `WorkoutDetailRoute(workoutId)` resolving live [HealthRepository] workouts.
  */
 @Composable
-fun WorkoutDetailShellScreen(workoutId: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
-    val workout = SYNTHETIC_DEMO_WORKOUTS.firstOrNull { it.id == workoutId }
+fun WorkoutDetailShellScreen(
+    workoutId: String,
+    healthRepository: HealthRepository,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var resolvedWorkout by remember(workoutId) {
+        mutableStateOf(SYNTHETIC_DEMO_WORKOUTS.firstOrNull { it.id == workoutId })
+    }
+    var loaded by remember(workoutId) { mutableStateOf(false) }
+
+    LaunchedEffect(healthRepository, workoutId) {
+        val record = healthRepository.getWorkoutById(workoutId)
+        if (record != null) {
+            val profile = healthRepository.getAthleteProfile()
+            resolvedWorkout = LiveRepositoryDrillDownResolver.mapWorkoutSample(record, profile)
+        }
+        loaded = true
+    }
 
     AdaptivePageContainer(
+        verticalPadding = 20.dp,
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
@@ -355,8 +292,9 @@ fun WorkoutDetailShellScreen(workoutId: String, onBack: () -> Unit, modifier: Mo
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
+            val workout = resolvedWorkout
             DrillDownTopBar(
-                title = workout?.title ?: "Workout Detail ($workoutId)",
+                title = workout?.title ?: "Workout Detail",
                 onBack = onBack
             )
 
@@ -370,14 +308,14 @@ fun WorkoutDetailShellScreen(workoutId: String, onBack: () -> Unit, modifier: Mo
                     deltaText = workout.deltaText,
                     subtitle = workout.subtitle
                 )
-                DetailExplanationCard(
-                    heading = "Session Summary (Synthetic Fixture)",
+                DetailExplanationSection(
+                    heading = "Session & Heart-Rate Zone Summary",
                     body = workout.detailNotes
                 )
-            } else {
+            } else if (loaded) {
                 EmptyState(
                     title = "Workout session not found",
-                    description = "No synthetic workout matches ID '$workoutId'.",
+                    description = "No recorded workout matches ID '$workoutId' in the active feed.",
                     actionLabel = "Go Back",
                     onActionClick = onBack
                 )
@@ -430,51 +368,20 @@ internal fun DrillDownTopBar(title: String, onBack: () -> Unit) {
         Text(
             text = title,
             style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground
         )
     }
 }
 
 @Composable
-private fun DetailExplanationCard(heading: String, body: String) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = heading,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = body,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun TodayShellScreenPreview() {
-    HealthIsWealthTheme {
-        Surface {
-            TodayShellScreen(
-                appName = "Health is Wealth",
-                entryMode = DataEntryMode.DemoData,
-                onMetricClick = {},
-                onOpenOnboarding = {}
-            )
-        }
+private fun DetailExplanationSection(heading: String, body: String) {
+    GroupedInsetSection(title = heading) {
+        Text(
+            text = body,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(14.dp)
+        )
     }
 }

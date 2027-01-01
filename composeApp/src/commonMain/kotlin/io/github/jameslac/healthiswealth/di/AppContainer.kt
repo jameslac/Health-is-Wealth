@@ -4,9 +4,11 @@ import androidx.compose.runtime.Immutable
 import io.github.jameslac.healthiswealth.core.designsystem.theme.AppThemeMode
 import io.github.jameslac.healthiswealth.core.designsystem.theme.HealthPalettePreset
 import io.github.jameslac.healthiswealth.core.designsystem.theme.SurfacePalettePreset
+import io.github.jameslac.healthiswealth.core.designsystem.theme.TodayLayoutPreset
 import io.github.jameslac.healthiswealth.core.domain.AppBuildInfo
 import io.github.jameslac.healthiswealth.core.domain.demo.FakeHealthRepository
 import io.github.jameslac.healthiswealth.core.domain.repository.HealthRepository
+import io.github.jameslac.healthiswealth.feature.dashboard.DashboardPreviewMode
 import io.github.jameslac.healthiswealth.settings.SettingsViewModel
 import io.github.jameslac.healthiswealth.update.AppUpdater
 import io.github.jameslac.healthiswealth.update.UnsupportedAppUpdater
@@ -16,13 +18,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * Snapshot of user-selected appearance and semantic health palette preferences.
+ * Snapshot of user-selected appearance, Today layout style, and semantic health palette preferences.
  */
 @Immutable
 data class ThemeUserSettings(
     val themeMode: AppThemeMode = AppThemeMode.System,
     val surfacePreset: SurfacePalettePreset = SurfacePalettePreset.Slate,
-    val healthPalettePreset: HealthPalettePreset = HealthPalettePreset.Spectrum
+    val healthPalettePreset: HealthPalettePreset = HealthPalettePreset.Spectrum,
+    val todayLayoutPreset: TodayLayoutPreset = TodayLayoutPreset.Editorial
 )
 
 /**
@@ -37,6 +40,8 @@ interface ThemeSettingsRepository {
     fun setSurfacePreset(preset: SurfacePalettePreset)
 
     fun setHealthPalettePreset(preset: HealthPalettePreset)
+
+    fun setTodayLayoutPreset(preset: TodayLayoutPreset)
 }
 
 class InMemoryThemeSettingsRepository(initialSettings: ThemeUserSettings = ThemeUserSettings()) :
@@ -55,10 +60,14 @@ class InMemoryThemeSettingsRepository(initialSettings: ThemeUserSettings = Theme
     override fun setHealthPalettePreset(preset: HealthPalettePreset) {
         _settings.update { it.copy(healthPalettePreset = preset) }
     }
+
+    override fun setTodayLayoutPreset(preset: TodayLayoutPreset) {
+        _settings.update { it.copy(todayLayoutPreset = preset) }
+    }
 }
 
 /**
- * Active data-source mode chosen from the first-run welcome flow or Demo Mode banner.
+ * Active data-source mode chosen from the first-run welcome flow or Settings.
  */
 enum class DataEntryMode(val displayName: String, val badgeLabel: String, val summaryText: String) {
     DemoData(
@@ -77,7 +86,8 @@ enum class DataEntryMode(val displayName: String, val badgeLabel: String, val su
 @Immutable
 data class OnboardingSessionState(
     val entryMode: DataEntryMode = DataEntryMode.DemoData,
-    val hasCompletedWelcomeInSession: Boolean = false
+    val hasCompletedWelcomeInSession: Boolean = false,
+    val dashboardPreviewMode: DashboardPreviewMode = DashboardPreviewMode.Live
 )
 
 interface OnboardingSessionRepository {
@@ -86,6 +96,8 @@ interface OnboardingSessionRepository {
     fun chooseDemoData()
 
     fun chooseConnectWearablePreview()
+
+    fun setDashboardPreviewMode(mode: DashboardPreviewMode)
 }
 
 class InMemoryOnboardingSessionRepository(initialState: OnboardingSessionState = OnboardingSessionState()) :
@@ -94,17 +106,25 @@ class InMemoryOnboardingSessionRepository(initialState: OnboardingSessionState =
     override val state: StateFlow<OnboardingSessionState> = _state.asStateFlow()
 
     override fun chooseDemoData() {
-        _state.value = OnboardingSessionState(
-            entryMode = DataEntryMode.DemoData,
-            hasCompletedWelcomeInSession = true
-        )
+        _state.update {
+            it.copy(
+                entryMode = DataEntryMode.DemoData,
+                hasCompletedWelcomeInSession = true
+            )
+        }
     }
 
     override fun chooseConnectWearablePreview() {
-        _state.value = OnboardingSessionState(
-            entryMode = DataEntryMode.WearablePreview,
-            hasCompletedWelcomeInSession = true
-        )
+        _state.update {
+            it.copy(
+                entryMode = DataEntryMode.WearablePreview,
+                hasCompletedWelcomeInSession = true
+            )
+        }
+    }
+
+    override fun setDashboardPreviewMode(mode: DashboardPreviewMode) {
+        _state.update { it.copy(dashboardPreviewMode = mode) }
     }
 }
 
@@ -139,6 +159,7 @@ class DefaultAppContainer(
 ) : AppContainer {
     override fun createSettingsViewModel(): SettingsViewModel = SettingsViewModel(
         themeSettingsRepository = themeSettingsRepository,
-        onboardingSessionRepository = onboardingSessionRepository
+        onboardingSessionRepository = onboardingSessionRepository,
+        demoHealthRepository = demoHealthRepository
     )
 }

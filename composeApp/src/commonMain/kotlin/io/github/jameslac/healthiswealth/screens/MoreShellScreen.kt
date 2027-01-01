@@ -13,32 +13,43 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.jameslac.healthiswealth.core.designsystem.component.AdaptiveCardGrid
 import io.github.jameslac.healthiswealth.core.designsystem.component.AdaptivePageContainer
 import io.github.jameslac.healthiswealth.core.designsystem.component.EmptyState
+import io.github.jameslac.healthiswealth.core.designsystem.component.GroupedInsetNavRow
+import io.github.jameslac.healthiswealth.core.designsystem.component.GroupedInsetSection
 import io.github.jameslac.healthiswealth.core.designsystem.component.HealthMetricCard
 import io.github.jameslac.healthiswealth.core.designsystem.component.SectionHeader
 import io.github.jameslac.healthiswealth.core.designsystem.foundation.HealthCategory
 import io.github.jameslac.healthiswealth.core.designsystem.foundation.HealthIcons
 import io.github.jameslac.healthiswealth.core.designsystem.theme.HealthIsWealthTheme
+import io.github.jameslac.healthiswealth.core.domain.repository.HealthRepository
 import io.github.jameslac.healthiswealth.navigation.MoreSectionId
 import io.github.jameslac.healthiswealth.navigation.TopLevelDestination
-import io.github.jameslac.healthiswealth.settings.SettingsDirectoryRowCard
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.minus
 
 /**
- * Garmin Connect-inspired `More` catch-all directory tab organizing deeper health sub-categories,
- * activity archives, wearable connections, and athlete profile modules that do not belong on the
- * quick front-page dashboard.
+ * Garmin Connect-inspired `More` directory tab organized into sleek grouped-inset sections with
+ * live right-aligned counts from [HealthRepository].
  */
 @Composable
 fun MoreShellScreen(
     onSelectSection: (MoreSectionId) -> Unit,
     modifier: Modifier = Modifier,
+    workoutCountSummary: String = "30d log",
+    metricsCountSummary: String = "Tier 1 & 2",
+    sourcesCountSummary: String = "Demo feed",
     reselectEvents: Flow<TopLevelDestination> = emptyFlow()
 ) {
     val scrollState = rememberScrollState()
@@ -51,82 +62,65 @@ fun MoreShellScreen(
     }
 
     AdaptivePageContainer(
+        verticalPadding = 20.dp,
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
-    ) { widthClass ->
-        val useTwoColumns = widthClass.useTwoColumnLayout
-
+    ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = "More",
                     style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "In-depth activity logs, biometric catalogs, devices, and athlete profile",
-                    style = MaterialTheme.typography.bodyLarge,
+                    text = "Activity archives, complete biometric catalog, wearables, and athlete zones",
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SectionHeader(
-                    title = "Activities & Biometrics",
-                    subtitle = "Deep-dive views beyond the quick Today summary"
+            GroupedInsetSection(title = "Activities & Biometrics") {
+                GroupedInsetNavRow(
+                    title = MoreSectionId.WorkoutLog.title,
+                    subtitle = MoreSectionId.WorkoutLog.subtitle,
+                    trailingValue = workoutCountSummary,
+                    leadingIcon = HealthIcons.Load,
+                    showDivider = true,
+                    onClick = { onSelectSection(MoreSectionId.WorkoutLog) }
                 )
-                AdaptiveCardGrid(
-                    useTwoColumns = useTwoColumns,
-                    cards = listOf(
-                        {
-                            SettingsDirectoryRowCard(
-                                title = MoreSectionId.WorkoutLog.title,
-                                subtitle = MoreSectionId.WorkoutLog.subtitle,
-                                icon = HealthIcons.Load,
-                                onClick = { onSelectSection(MoreSectionId.WorkoutLog) }
-                            )
-                        },
-                        {
-                            SettingsDirectoryRowCard(
-                                title = MoreSectionId.VitalsCatalog.title,
-                                subtitle = MoreSectionId.VitalsCatalog.subtitle,
-                                icon = HealthIcons.Vitals,
-                                onClick = { onSelectSection(MoreSectionId.VitalsCatalog) }
-                            )
-                        }
-                    )
+                GroupedInsetNavRow(
+                    title = MoreSectionId.VitalsCatalog.title,
+                    subtitle = MoreSectionId.VitalsCatalog.subtitle,
+                    trailingValue = metricsCountSummary,
+                    leadingIcon = HealthIcons.Vitals,
+                    onClick = { onSelectSection(MoreSectionId.VitalsCatalog) }
                 )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SectionHeader(
-                    title = "Devices & Athlete Profile",
-                    subtitle = "Pluggable wearable sources and personal training zones"
+            GroupedInsetSection(
+                title = "Devices & Athlete Profile",
+                footerText = "Customizable middle tab bar slots & pinned top-bar Quick-Stats land in Milestone 2."
+            ) {
+                GroupedInsetNavRow(
+                    title = MoreSectionId.WearableConnections.title,
+                    subtitle = MoreSectionId.WearableConnections.subtitle,
+                    trailingValue = sourcesCountSummary,
+                    leadingIcon = HealthIcons.Wearable,
+                    showDivider = true,
+                    onClick = { onSelectSection(MoreSectionId.WearableConnections) }
                 )
-                AdaptiveCardGrid(
-                    useTwoColumns = useTwoColumns,
-                    cards = listOf(
-                        {
-                            SettingsDirectoryRowCard(
-                                title = MoreSectionId.WearableConnections.title,
-                                subtitle = MoreSectionId.WearableConnections.subtitle,
-                                icon = HealthIcons.Wearable,
-                                onClick = { onSelectSection(MoreSectionId.WearableConnections) }
-                            )
-                        },
-                        {
-                            SettingsDirectoryRowCard(
-                                title = MoreSectionId.AthleteProfile.title,
-                                subtitle = MoreSectionId.AthleteProfile.subtitle,
-                                icon = HealthIcons.AthleteProfile,
-                                onClick = { onSelectSection(MoreSectionId.AthleteProfile) }
-                            )
-                        }
-                    )
+                GroupedInsetNavRow(
+                    title = MoreSectionId.AthleteProfile.title,
+                    subtitle = MoreSectionId.AthleteProfile.subtitle,
+                    trailingValue = "5 zones",
+                    leadingIcon = HealthIcons.AthleteProfile,
+                    onClick = { onSelectSection(MoreSectionId.AthleteProfile) }
                 )
             }
 
@@ -136,18 +130,42 @@ fun MoreShellScreen(
 }
 
 /**
- * Drill-down screen for an individual [MoreSectionId] inside the `More` tab's back stack.
+ * Drill-down screen for an individual [MoreSectionId] inside the `More` tab's back stack, backed by
+ * [HealthRepository] so recorded sessions and catalog vitals match the active feed.
  */
 @Composable
 fun MoreSectionShellScreen(
     sectionId: MoreSectionId,
+    healthRepository: HealthRepository,
     onMetricClick: (String) -> Unit,
     onWorkoutClick: (String) -> Unit,
     onOpenOnboarding: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var workouts by remember { mutableStateOf<List<SyntheticWorkoutSample>>(emptyList()) }
+    var metrics by remember { mutableStateOf<List<SyntheticMetricSample>>(SYNTHETIC_DEMO_METRICS) }
+
+    LaunchedEffect(healthRepository, sectionId) {
+        val latest = healthRepository.getLatestDate()
+        val profile = healthRepository.getAthleteProfile()
+        if (sectionId == MoreSectionId.WorkoutLog) {
+            val history = healthRepository.getSnapshotsInRange(
+                startDate = latest.minus(29, DateTimeUnit.DAY),
+                endDate = latest
+            )
+            workouts = history
+                .sortedByDescending { it.date }
+                .flatMap { day -> day.workouts }
+                .map { LiveRepositoryDrillDownResolver.mapWorkoutSample(it, profile) }
+        } else if (sectionId == MoreSectionId.VitalsCatalog) {
+            val today = healthRepository.getDailySnapshot(latest)
+            metrics = LiveRepositoryDrillDownResolver.buildCatalogMetrics(today, profile)
+        }
+    }
+
     AdaptivePageContainer(
+        verticalPadding = 20.dp,
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
@@ -166,12 +184,12 @@ fun MoreSectionShellScreen(
             when (sectionId) {
                 MoreSectionId.WorkoutLog -> {
                     SectionHeader(
-                        title = "Recorded Sessions (Synthetic Sample)",
-                        subtitle = "Tap any session to open its full workout breakdown"
+                        title = "Recorded Sessions (${workouts.size})",
+                        subtitle = "Tap any session to open its workout breakdown"
                     )
                     AdaptiveCardGrid(
                         useTwoColumns = useTwoColumns,
-                        cards = SYNTHETIC_DEMO_WORKOUTS.map { workout ->
+                        cards = workouts.map { workout ->
                             {
                                 HealthMetricCard(
                                     title = workout.title,
@@ -189,12 +207,12 @@ fun MoreSectionShellScreen(
                 }
                 MoreSectionId.VitalsCatalog -> {
                     SectionHeader(
-                        title = "Tier 1 & Tier 2 Metrics Catalog",
-                        subtitle = "Tap any metric to inspect 7d / 30d / 90d snapshots"
+                        title = "Active Tier 1 & Tier 2 Factors (${metrics.size})",
+                        subtitle = "Factors absent from the connected source are automatically omitted"
                     )
                     AdaptiveCardGrid(
                         useTwoColumns = useTwoColumns,
-                        cards = SYNTHETIC_DEMO_METRICS.map { sample ->
+                        cards = metrics.map { sample ->
                             {
                                 HealthMetricCard(
                                     title = sample.title,

@@ -6,15 +6,22 @@ import androidx.navigation3.runtime.NavKey
 import io.github.jameslac.healthiswealth.core.designsystem.theme.AppThemeMode
 import io.github.jameslac.healthiswealth.core.designsystem.theme.HealthPalettePreset
 import io.github.jameslac.healthiswealth.core.designsystem.theme.SurfacePalettePreset
+import io.github.jameslac.healthiswealth.core.designsystem.theme.TodayLayoutPreset
 import io.github.jameslac.healthiswealth.core.domain.AppBuildInfo
+import io.github.jameslac.healthiswealth.core.domain.model.profile.QuickStatMetricIds
 import io.github.jameslac.healthiswealth.di.DataEntryMode
 import io.github.jameslac.healthiswealth.di.DefaultAppContainer
+import io.github.jameslac.healthiswealth.feature.dashboard.DashboardPreviewMode
 import io.github.jameslac.healthiswealth.screens.DEFAULT_DEMO_QUICK_STATS
+import io.github.jameslac.healthiswealth.screens.LiveRepositoryDrillDownResolver
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.PolymorphicSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -242,23 +249,62 @@ class AppNavigationTest {
             applicationId = "io.github.jameslac.healthiswealth.debug"
         )
 
+        assertEquals(
+            TodayLayoutPreset.Editorial,
+            container.themeSettingsRepository.settings.value.todayLayoutPreset
+        )
+
         container.themeSettingsRepository.setThemeMode(AppThemeMode.Dark)
         container.themeSettingsRepository.setSurfacePreset(SurfacePalettePreset.Midnight)
         container.themeSettingsRepository.setHealthPalettePreset(HealthPalettePreset.Horizon)
+        container.themeSettingsRepository.setTodayLayoutPreset(TodayLayoutPreset.Chrono)
 
         val updatedTheme = container.themeSettingsRepository.settings.value
         assertEquals(AppThemeMode.Dark, updatedTheme.themeMode)
         assertEquals(SurfacePalettePreset.Midnight, updatedTheme.surfacePreset)
         assertEquals(HealthPalettePreset.Horizon, updatedTheme.healthPalettePreset)
+        assertEquals(TodayLayoutPreset.Chrono, updatedTheme.todayLayoutPreset)
 
         assertEquals(
             DataEntryMode.DemoData,
             container.onboardingSessionRepository.state.value.entryMode
         )
         container.onboardingSessionRepository.chooseConnectWearablePreview()
+        container.onboardingSessionRepository.setDashboardPreviewMode(DashboardPreviewMode.SyncError)
         val onboarding = container.onboardingSessionRepository.state.value
         assertEquals(DataEntryMode.WearablePreview, onboarding.entryMode)
         assertTrue(onboarding.hasCompletedWelcomeInSession)
+        assertEquals(DashboardPreviewMode.SyncError, onboarding.dashboardPreviewMode)
+    }
+
+    @Test
+    fun liveRepositoryDrillDownResolverResolvesCanonicalVendorAndWorkoutIds() = runTest {
+        val container = DefaultAppContainer(
+            buildInfo = AppBuildInfo(
+                appName = "Health is Wealth",
+                versionName = "0.1.0",
+                versionCode = 42,
+                buildType = "debug"
+            ),
+            applicationId = "io.github.jameslac.healthiswealth.debug"
+        )
+        val repo = container.demoHealthRepository
+        val profile = repo.athleteProfile.value
+        val snapshot = repo.getDailySnapshot(LocalDate(2027, 1, 1))
+
+        val catalog = LiveRepositoryDrillDownResolver.buildCatalogMetrics(snapshot, profile)
+        assertTrue(catalog.any { it.id == QuickStatMetricIds.DAILY_RECOVERY })
+        assertTrue(catalog.any { it.id == QuickStatMetricIds.OVERNIGHT_HRV })
+
+        val vendorId = snapshot.vendorMetrics.first().id
+        val resolvedVendor = LiveRepositoryDrillDownResolver.resolveMetricById(vendorId, snapshot, profile)
+        assertNotNull(resolvedVendor)
+        assertEquals(vendorId, resolvedVendor.id)
+
+        val workout = snapshot.workouts.first()
+        val mappedWorkout = LiveRepositoryDrillDownResolver.mapWorkoutSample(workout, profile)
+        assertEquals(workout.id, mappedWorkout.id)
+        assertTrue(mappedWorkout.detailNotes.contains("HR Zones"))
     }
 
     private fun createTestNavigationState(

@@ -1,48 +1,50 @@
 package io.github.jameslac.healthiswealth.settings
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.jameslac.healthiswealth.core.designsystem.component.AdaptivePageContainer
 import io.github.jameslac.healthiswealth.core.designsystem.component.EmptyState
-import io.github.jameslac.healthiswealth.core.designsystem.component.SectionHeader
-import io.github.jameslac.healthiswealth.core.designsystem.component.StatusBadge
+import io.github.jameslac.healthiswealth.core.designsystem.component.GroupedInsetNavRow
+import io.github.jameslac.healthiswealth.core.designsystem.component.GroupedInsetSection
+import io.github.jameslac.healthiswealth.core.designsystem.component.GroupedInsetValueRow
+import io.github.jameslac.healthiswealth.core.designsystem.component.HealthSegmentedControl
 import io.github.jameslac.healthiswealth.core.designsystem.foundation.HealthIcons
-import io.github.jameslac.healthiswealth.core.designsystem.foundation.HealthStatus
 import io.github.jameslac.healthiswealth.core.designsystem.theme.AppThemeMode
 import io.github.jameslac.healthiswealth.core.designsystem.theme.HealthPalettePreset
-import io.github.jameslac.healthiswealth.core.designsystem.theme.HealthTheme
 import io.github.jameslac.healthiswealth.core.designsystem.theme.SurfacePalettePreset
+import io.github.jameslac.healthiswealth.core.designsystem.theme.TodayLayoutPreset
 import io.github.jameslac.healthiswealth.core.domain.AppBuildInfo
+import io.github.jameslac.healthiswealth.core.domain.demo.DemoVendorProfile
 import io.github.jameslac.healthiswealth.di.AppContainer
 import io.github.jameslac.healthiswealth.di.DataEntryMode
+import io.github.jameslac.healthiswealth.feature.dashboard.DashboardPreviewMode
 import io.github.jameslac.healthiswealth.update.AppUpdateCard
 import io.github.jameslac.healthiswealth.update.AppUpdater
 
@@ -57,11 +59,14 @@ fun SettingsAppearanceRouteScreen(
     viewModel: SettingsViewModel = viewModel { appContainer.createSettingsViewModel() }
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val theme = uiState.themeSettings
 
     SettingsAppearanceScreen(
-        themeMode = uiState.themeSettings.themeMode,
-        surfacePreset = uiState.themeSettings.surfacePreset,
-        healthPalettePreset = uiState.themeSettings.healthPalettePreset,
+        todayLayoutPreset = theme.todayLayoutPreset,
+        themeMode = theme.themeMode,
+        surfacePreset = theme.surfacePreset,
+        healthPalettePreset = theme.healthPalettePreset,
+        onTodayLayoutPresetChange = viewModel::onTodayLayoutPresetChange,
         onThemeModeChange = viewModel::onThemeModeChange,
         onSurfacePresetChange = viewModel::onSurfacePresetChange,
         onHealthPalettePresetChange = viewModel::onHealthPalettePresetChange,
@@ -72,9 +77,11 @@ fun SettingsAppearanceRouteScreen(
 
 @Composable
 fun SettingsAppearanceScreen(
+    todayLayoutPreset: TodayLayoutPreset,
     themeMode: AppThemeMode,
     surfacePreset: SurfacePalettePreset,
     healthPalettePreset: HealthPalettePreset,
+    onTodayLayoutPresetChange: (TodayLayoutPreset) -> Unit,
     onThemeModeChange: (AppThemeMode) -> Unit,
     onSurfacePresetChange: (SurfacePalettePreset) -> Unit,
     onHealthPalettePresetChange: (HealthPalettePreset) -> Unit,
@@ -82,28 +89,99 @@ fun SettingsAppearanceScreen(
     modifier: Modifier = Modifier
 ) {
     AdaptivePageContainer(
+        verticalPadding = 20.dp,
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
     ) { widthClass ->
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             SettingsSubPageTopBar(
                 title = "Appearance",
                 onBack = onBack
             )
 
-            ThemeCustomizerCard(
-                themeMode = themeMode,
-                surfacePreset = surfacePreset,
-                healthPalettePreset = healthPalettePreset,
-                useTwoColumns = widthClass.useTwoColumnLayout,
-                onThemeModeChange = onThemeModeChange,
-                onSurfacePresetChange = onSurfacePresetChange,
-                onHealthPalettePresetChange = onHealthPalettePresetChange
-            )
+            GroupedInsetSection(
+                title = "Today Dashboard Layout",
+                footerText = todayLayoutPreset.helpText
+            ) {
+                Box(modifier = Modifier.padding(12.dp)) {
+                    HealthSegmentedControl(
+                        options = TodayLayoutPreset.entries,
+                        selectedOption = todayLayoutPreset,
+                        optionLabel = { it.displayName },
+                        onOptionSelect = onTodayLayoutPresetChange
+                    )
+                }
+            }
+
+            GroupedInsetSection(
+                title = "Theme & Color Palettes",
+                footerText = "Inner drill-downs, Trends, More, and Settings share a unified layout while " +
+                    "inheriting your selected surface theme and colorblind-safe health signal palette."
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    SegmentedThemeAxis(
+                        label = "Appearance Mode",
+                        helpText = themeMode.helpText,
+                        options = AppThemeMode.entries,
+                        selected = themeMode,
+                        optionLabel = { it.displayName },
+                        onSelect = onThemeModeChange
+                    )
+
+                    if (widthClass.useTwoColumnLayout) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Box(modifier = Modifier.weight(1f)) {
+                                SegmentedThemeAxis(
+                                    label = "Surface Theme",
+                                    helpText = surfacePreset.helpText,
+                                    options = SurfacePalettePreset.entries,
+                                    selected = surfacePreset,
+                                    optionLabel = { it.displayName },
+                                    onSelect = onSurfacePresetChange
+                                )
+                            }
+                            Box(modifier = Modifier.weight(1f)) {
+                                SegmentedThemeAxis(
+                                    label = "Health Signal Palette",
+                                    helpText = healthPalettePreset.helpText,
+                                    options = HealthPalettePreset.entries,
+                                    selected = healthPalettePreset,
+                                    optionLabel = { it.displayName },
+                                    onSelect = onHealthPalettePresetChange
+                                )
+                            }
+                        }
+                    } else {
+                        SegmentedThemeAxis(
+                            label = "Surface Theme",
+                            helpText = surfacePreset.helpText,
+                            options = SurfacePalettePreset.entries,
+                            selected = surfacePreset,
+                            optionLabel = { it.displayName },
+                            onSelect = onSurfacePresetChange
+                        )
+                        SegmentedThemeAxis(
+                            label = "Health Signal Palette",
+                            helpText = healthPalettePreset.helpText,
+                            options = HealthPalettePreset.entries,
+                            selected = healthPalettePreset,
+                            optionLabel = { it.displayName },
+                            onSelect = onHealthPalettePresetChange
+                        )
+                    }
+                }
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
         }
@@ -125,6 +203,10 @@ fun SettingsDataOnboardingRouteScreen(
 
     SettingsDataOnboardingScreen(
         entryMode = uiState.onboardingState.entryMode,
+        selectedProfile = uiState.demoVendorProfile,
+        previewMode = uiState.onboardingState.dashboardPreviewMode,
+        onSelectProfile = viewModel::onDemoVendorProfileChange,
+        onSelectPreviewMode = viewModel::onDashboardPreviewModeChange,
         onOpenOnboarding = onOpenOnboarding,
         onBack = onBack,
         modifier = modifier
@@ -134,86 +216,130 @@ fun SettingsDataOnboardingRouteScreen(
 @Composable
 fun SettingsDataOnboardingScreen(
     entryMode: DataEntryMode,
+    selectedProfile: DemoVendorProfile,
+    previewMode: DashboardPreviewMode,
+    onSelectProfile: (DemoVendorProfile) -> Unit,
+    onSelectPreviewMode: (DashboardPreviewMode) -> Unit,
     onOpenOnboarding: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     AdaptivePageContainer(
+        verticalPadding = 20.dp,
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             SettingsSubPageTopBar(
-                title = "Data & Onboarding",
+                title = "Data & Demo Feed",
                 onBack = onBack
             )
 
-            SectionHeader(
-                title = "Active Data Source",
-                subtitle = "Wearable connections & encrypted local backups expand here in Milestone 2"
-            )
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                ),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            GroupedInsetSection(
+                title = "Synthetic Factor Feed (Demo Mode)",
+                footerText = "The dashboard renders whichever physiological factors and capabilities are " +
+                    "present—missing sensors or absent vendor scores hide automatically."
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    StatusBadge(
-                        status = HealthStatus.Neutral,
-                        label = entryMode.badgeLabel
+                DemoVendorProfile.entries.forEachIndexed { index, profile ->
+                    DemoProfileSelectionRow(
+                        profile = profile,
+                        isSelected = profile == selectedProfile,
+                        showDivider = index < DemoVendorProfile.entries.lastIndex,
+                        onClick = { onSelectProfile(profile) }
                     )
-                    Text(
-                        text = entryMode.summaryText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    OutlinedButton(
-                        onClick = onOpenOnboarding,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Open First-Run Welcome Screen")
-                    }
                 }
             }
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                ),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            GroupedInsetSection(
+                title = "UI State Simulator",
+                footerText = "Preview how Today handles empty days, loading skeletons, and recoverable sync errors."
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = "Customizable Quick Stats & Tab Bar (Planned)",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "As domain models and local preferences land, you will be able " +
-                            "to pick which quick-stat badges stay pinned in the top bar and " +
-                            "customize your primary tab bar slots directly from the destinations " +
-                            "in More.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                Box(modifier = Modifier.padding(12.dp)) {
+                    HealthSegmentedControl(
+                        options = DashboardPreviewMode.entries,
+                        selectedOption = previewMode,
+                        optionLabel = { it.displayName },
+                        onOptionSelect = onSelectPreviewMode
                     )
                 }
+            }
+
+            GroupedInsetSection(
+                title = "First-Run Setup & Roadmap",
+                footerText = entryMode.summaryText
+            ) {
+                GroupedInsetNavRow(
+                    title = "Open First-Run Welcome Screen",
+                    subtitle = "Compare 'Explore Demo Data' vs. 'Connect a Wearable'",
+                    trailingValue = entryMode.displayName,
+                    leadingIcon = HealthIcons.Wearable,
+                    onClick = onOpenOnboarding
+                )
             }
 
             Spacer(modifier = Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
+internal fun DemoProfileSelectionRow(
+    profile: DemoVendorProfile,
+    isSelected: Boolean,
+    showDivider: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 12.dp)
+                .semantics(mergeDescendants = true) {
+                    role = Role.RadioButton
+                    selected = isSelected
+                },
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = profile.displayName,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = profile.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            if (isSelected) {
+                Icon(
+                    imageVector = HealthIcons.StatusOptimal,
+                    contentDescription = "Selected",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+
+        if (showDivider) {
+            HorizontalDivider(
+                modifier = Modifier.padding(start = 14.dp),
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+            )
         }
     }
 }
@@ -229,13 +355,14 @@ fun SettingsUpdatesScreen(
     modifier: Modifier = Modifier
 ) {
     AdaptivePageContainer(
+        verticalPadding = 20.dp,
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             SettingsSubPageTopBar(
                 title = "Check for Updates",
@@ -275,25 +402,30 @@ fun SettingsAboutScreen(
     modifier: Modifier = Modifier
 ) {
     AdaptivePageContainer(
+        verticalPadding = 20.dp,
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             SettingsSubPageTopBar(
                 title = "About",
                 onBack = onBack
             )
 
-            BuildMetadataSection(
-                buildInfo = buildInfo,
-                applicationId = applicationId
-            )
-
-            LocalFirstArchitectureCard()
+            GroupedInsetSection(
+                title = "Installed Build Metadata",
+                footerText = "When you publish a new release with the same signing key and a higher " +
+                    "version code, this build updates in place without losing local SQLite health data."
+            ) {
+                GroupedInsetValueRow(label = "App Name", value = buildInfo.appName, showDivider = true)
+                GroupedInsetValueRow(label = "Version", value = buildInfo.formattedVersion, showDivider = true)
+                GroupedInsetValueRow(label = "Build Type", value = buildInfo.buildType, showDivider = true)
+                GroupedInsetValueRow(label = "Application ID", value = applicationId, monospace = true)
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
         }
@@ -301,93 +433,7 @@ fun SettingsAboutScreen(
 }
 
 @Composable
-private fun ThemeCustomizerCard(
-    themeMode: AppThemeMode,
-    surfacePreset: SurfacePalettePreset,
-    healthPalettePreset: HealthPalettePreset,
-    useTwoColumns: Boolean,
-    onThemeModeChange: (AppThemeMode) -> Unit,
-    onSurfacePresetChange: (SurfacePalettePreset) -> Unit,
-    onHealthPalettePresetChange: (HealthPalettePreset) -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionHeader(
-            title = "Themes & Health Signal Palettes",
-            subtitle = "Independent surface themes and colorblind-safe semantic palettes"
-        )
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-            ),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                ThemeOptionGroup(
-                    label = "Appearance",
-                    helpText = themeMode.helpText,
-                    options = AppThemeMode.entries,
-                    selected = themeMode,
-                    optionLabel = { it.displayName },
-                    onSelect = onThemeModeChange
-                )
-
-                if (useTwoColumns) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Box(modifier = Modifier.weight(1f)) {
-                            ThemeOptionGroup(
-                                label = "Surface Theme",
-                                helpText = surfacePreset.helpText,
-                                options = SurfacePalettePreset.entries,
-                                selected = surfacePreset,
-                                optionLabel = { it.displayName },
-                                onSelect = onSurfacePresetChange
-                            )
-                        }
-                        Box(modifier = Modifier.weight(1f)) {
-                            ThemeOptionGroup(
-                                label = "Health Signal Palette",
-                                helpText = healthPalettePreset.helpText,
-                                options = HealthPalettePreset.entries,
-                                selected = healthPalettePreset,
-                                optionLabel = { it.displayName },
-                                onSelect = onHealthPalettePresetChange
-                            )
-                        }
-                    }
-                } else {
-                    ThemeOptionGroup(
-                        label = "Surface Theme",
-                        helpText = surfacePreset.helpText,
-                        options = SurfacePalettePreset.entries,
-                        selected = surfacePreset,
-                        optionLabel = { it.displayName },
-                        onSelect = onSurfacePresetChange
-                    )
-                    ThemeOptionGroup(
-                        label = "Health Signal Palette",
-                        helpText = healthPalettePreset.helpText,
-                        options = HealthPalettePreset.entries,
-                        selected = healthPalettePreset,
-                        optionLabel = { it.displayName },
-                        onSelect = onHealthPalettePresetChange
-                    )
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun <T> ThemeOptionGroup(
+private fun <T> SegmentedThemeAxis(
     label: String,
     helpText: String,
     options: List<T>,
@@ -395,108 +441,22 @@ private fun <T> ThemeOptionGroup(
     optionLabel: (T) -> String,
     onSelect: (T) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurface
         )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            for (option in options) {
-                FilterChip(
-                    selected = option == selected,
-                    onClick = { onSelect(option) },
-                    label = { Text(optionLabel(option)) }
-                )
-            }
-        }
+        HealthSegmentedControl(
+            options = options,
+            selectedOption = selected,
+            optionLabel = optionLabel,
+            onOptionSelect = onSelect
+        )
         Text(
             text = helpText,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-@Composable
-private fun BuildMetadataSection(buildInfo: AppBuildInfo, applicationId: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionHeader(
-            title = "Installed Build Metadata",
-            subtitle = "Package identity and version code used for signed in-place updates"
-        )
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-            ),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                BuildMetadataRow(label = "App Name", value = buildInfo.appName)
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                BuildMetadataRow(label = "Version", value = buildInfo.formattedVersion)
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                BuildMetadataRow(label = "Build Type", value = buildInfo.buildType)
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                BuildMetadataRow(label = "App ID", value = applicationId, monospace = true)
-            }
-        }
-    }
-}
-
-@Composable
-private fun LocalFirstArchitectureCard() {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = "Local-First Architecture",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = "All health metrics and personal API keys stay on your device. " +
-                    "When you publish a new release with the same signing key and a higher " +
-                    "version code, this build updates in place without losing local data.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun BuildMetadataRow(label: String, value: String, monospace: Boolean = false) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = value,
-            style = HealthTheme.numericTypography.tableValue,
-            fontFamily = if (monospace) FontFamily.Monospace else FontFamily.Default,
-            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }

@@ -59,8 +59,28 @@ fun SettingsRouteScreen(
     viewModel: SettingsViewModel = viewModel { appContainer.createSettingsViewModel() }
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val menuItems = buildSettingsMenuItems(
+        uiState = uiState,
+        buildInfo = appContainer.buildInfo,
+        isAppUpdaterSupported = appContainer.appUpdater.isSupported
+    )
+
+    SettingsMenuScreen(
+        buildInfo = appContainer.buildInfo,
+        menuItems = menuItems,
+        onSelectSubMenu = onSelectSubMenu,
+        onBack = onCloseSettings,
+        modifier = modifier
+    )
+}
+
+internal fun buildSettingsMenuItems(
+    uiState: SettingsUiState,
+    buildInfo: AppBuildInfo,
+    isAppUpdaterSupported: Boolean
+): List<SettingsMenuItem> {
     val theme = uiState.themeSettings
-    val menuItems = buildList {
+    return buildList {
         add(
             SettingsMenuItem(
                 title = "Appearance",
@@ -79,11 +99,15 @@ fun SettingsRouteScreen(
                 targetRoute = SettingsDataOnboardingRoute
             )
         )
-        if (appContainer.appUpdater.isSupported) {
+        if (isAppUpdaterSupported) {
             add(
                 SettingsMenuItem(
                     title = "Check for Updates",
-                    subtitle = "Stable releases & side-by-side PR preview builds",
+                    subtitle = if (buildInfo.isDebug) {
+                        "Stable releases & side-by-side PR preview builds"
+                    } else {
+                        "Signed in-place updates via GitHub Releases"
+                    },
                     icon = HealthIcons.DownloadUpdate,
                     targetRoute = SettingsUpdatesRoute
                 )
@@ -92,21 +116,12 @@ fun SettingsRouteScreen(
         add(
             SettingsMenuItem(
                 title = "About",
-                subtitle = "${appContainer.buildInfo.formattedVersion} · " +
-                    appContainer.buildInfo.buildType,
+                subtitle = "${buildInfo.formattedVersion} · ${buildInfo.buildType}",
                 icon = HealthIcons.StatusNeutral,
                 targetRoute = SettingsAboutRoute
             )
         )
     }
-
-    SettingsMenuScreen(
-        buildInfo = appContainer.buildInfo,
-        menuItems = menuItems,
-        onSelectSubMenu = onSelectSubMenu,
-        onBack = onCloseSettings,
-        modifier = modifier
-    )
 }
 
 /**

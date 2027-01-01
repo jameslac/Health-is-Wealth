@@ -37,17 +37,23 @@ class AndroidManifestSecurityTest {
         assertTrue("Missing merged debug AndroidManifest.xml", mergedDebugManifest.isFile)
         assertTrue("Missing merged release AndroidManifest.xml", mergedReleaseManifest.isFile)
 
+        val sourceDoc = parseXml(sourceManifest)
+        val debugDoc = parseXml(mergedDebugManifest)
+        val releaseDoc = parseXml(mergedReleaseManifest)
+
         listOf(
-            "source" to parseXml(sourceManifest),
-            "mergedDebug" to parseXml(mergedDebugManifest),
-            "mergedRelease" to parseXml(mergedReleaseManifest)
+            "source" to sourceDoc,
+            "mergedDebug" to debugDoc,
+            "mergedRelease" to releaseDoc
         ).forEach { (label, doc) ->
             assertApplicationSecurityAttributes(label, doc)
             assertNoExportedContentProviders(label, doc)
-            assertRestrictedPackageQueries(label, doc)
         }
 
-        val releaseDoc = parseXml(mergedReleaseManifest)
+        assertZeroPackageQueries("source", sourceDoc)
+        assertZeroPackageQueries("mergedRelease", releaseDoc)
+        assertRestrictedPackageQueries("mergedDebug", debugDoc)
+
         val releaseApp = singleChildElement(releaseDoc.documentElement, "application")
         assertFalse(
             "Release manifest must never set android:debuggable=true",
@@ -120,6 +126,15 @@ class AndroidManifestSecurityTest {
                 provider.androidAttr("exported")
             )
         }
+    }
+
+    private fun assertZeroPackageQueries(label: String, doc: Document) {
+        val queriesElements = childElements(doc.documentElement, "queries")
+        assertEquals(
+            "[$label] Production manifest must not declare <queries> package visibility rules",
+            0,
+            queriesElements.size
+        )
     }
 
     private fun assertRestrictedPackageQueries(label: String, doc: Document) {

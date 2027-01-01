@@ -27,10 +27,12 @@ import kotlinx.coroutines.withContext
 import org.json.JSONException
 
 /**
- * Checks GitHub Releases for newer signed Stable APKs or open-PR `.debug` Preview APKs,
- * downloads them over HTTPS to app cache, and launches Android's package installer via [FileProvider].
+ * Checks GitHub Releases for newer signed Stable APKs (and, in debug builds only, open-PR `.debug`
+ * Preview APKs), downloads them over HTTPS to app cache, and launches Android's package installer
+ * via [FileProvider].
  */
-class GitHubReleaseAppUpdater(private val context: Context) : AppUpdater {
+class GitHubReleaseAppUpdater(private val context: Context, private val allowPreviewChannel: Boolean = false) :
+    AppUpdater {
     override val isSupported: Boolean = true
 
     override suspend fun checkForUpdate(currentVersionCode: Int): UpdateCheckResult = withContext(Dispatchers.IO) {
@@ -68,28 +70,34 @@ class GitHubReleaseAppUpdater(private val context: Context) : AppUpdater {
         }
     }
 
-    override suspend fun checkForPreviewReleases(): PreviewCheckResult = withContext(Dispatchers.IO) {
-        try {
-            when (val pullsResponse = GitHubHttpTransport.fetchJson(OPEN_PULLS_API)) {
-                is GitHubApiResponse.NotFound -> PreviewCheckResult.NoOpenPullRequests
-                is GitHubApiResponse.HttpError -> PreviewCheckResult.Error(pullsResponse.message)
-                is GitHubApiResponse.Success -> {
-                    val openPulls = GitHubReleaseJsonParser.parseOpenPullRequests(pullsResponse.body)
-                    if (openPulls.isEmpty()) {
-                        PreviewCheckResult.NoOpenPullRequests
-                    } else {
-                        resolveOpenPullRequestPreviews(openPulls)
+    override suspend fun checkForPreviewReleases(): PreviewCheckResult = if (!allowPreviewChannel) {
+        PreviewCheckResult.Error(PREVIEW_CHANNEL_DISABLED_MESSAGE)
+    } else {
+        withContext(Dispatchers.IO) {
+            try {
+                when (val pullsResponse = GitHubHttpTransport.fetchJson(OPEN_PULLS_API)) {
+                    is GitHubApiResponse.NotFound -> PreviewCheckResult.NoOpenPullRequests
+                    is GitHubApiResponse.HttpError -> PreviewCheckResult.Error(pullsResponse.message)
+                    is GitHubApiResponse.Success -> {
+                        val openPulls = GitHubReleaseJsonParser.parseOpenPullRequests(pullsResponse.body)
+                        if (openPulls.isEmpty()) {
+                            PreviewCheckResult.NoOpenPullRequests
+                        } else {
+                            resolveOpenPullRequestPreviews(openPulls)
+                        }
                     }
                 }
+            } catch (e: IOException) {
+                PreviewCheckResult.Error("Network error checking PR previews: ${e.message ?: "unknown"}")
+            } catch (e: JSONException) {
+                PreviewCheckResult.Error("Unexpected GitHub response: ${e.message ?: "invalid JSON"}")
             }
-        } catch (e: IOException) {
-            PreviewCheckResult.Error("Network error checking PR previews: ${e.message ?: "unknown"}")
-        } catch (e: JSONException) {
-            PreviewCheckResult.Error("Unexpected GitHub response: ${e.message ?: "invalid JSON"}")
         }
     }
 
     override suspend fun downloadAndInstall(release: ReleaseCandidate): AppUpdateUiState = when {
+        !allowPreviewChannel && release.channel != UpdateChannel.STABLE ->
+            AppUpdateUiState.Error(PREVIEW_CHANNEL_DISABLED_MESSAGE)
         !ReleaseVersionParser.isTrustedApkDownloadUrl(release.apkDownloadUrl, REPO_OWNER, REPO_NAME) ->
             AppUpdateUiState.Error("Blocked untrusted APK download URL.")
         !context.packageManager.canRequestPackageInstalls() ->
@@ -115,20 +123,22 @@ class GitHubReleaseAppUpdater(private val context: Context) : AppUpdater {
     }
 
     override fun openPreviewAppSettings() {
-        context.launchFirstSupportedSettingsIntent(
-            listOf(
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                    data = Uri.parse("package:$PREVIEW_PACKAGE_ID")
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                },
-                Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                },
-                Intent(Settings.ACTION_SETTINGS).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
+        if (allowPreviewChannel) {
+            context.launchFirstSupportedSettingsIntent(
+                listOf(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.parse("package:$PREVIEW_PACKAGE_ID")
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    },
+                    Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    },
+                    Intent(Settings.ACTION_SETTINGS).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                )
             )
-        )
+        }
     }
 
     private fun resolveOpenPullRequestPreviews(openPulls: List<OpenPullRequestInfo>): PreviewCheckResult =
@@ -210,6 +220,8 @@ class GitHubReleaseAppUpdater(private val context: Context) : AppUpdater {
         const val REPO_NAME = "Health-is-Wealth"
         const val STABLE_PACKAGE_ID = "io.github.jameslac.healthiswealth"
         const val PREVIEW_PACKAGE_ID = "io.github.jameslac.healthiswealth.debug"
+        const val PREVIEW_CHANNEL_DISABLED_MESSAGE =
+            "PR preview builds are only available in Debug builds."
         const val LATEST_RELEASE_API =
             "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases/latest"
         const val OPEN_PULLS_API =

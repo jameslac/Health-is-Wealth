@@ -17,6 +17,7 @@ class BuildInfoMappingTest {
 
         assertTrue(BuildConfig.APPLICATION_ID.startsWith("io.github.jameslac.healthiswealth"))
         assertTrue(info.versionCode >= 1)
+        assertEquals(BuildConfig.DEBUG, info.isDebug)
         assertEquals(
             "v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
             info.formattedVersion

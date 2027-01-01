@@ -5,6 +5,8 @@ import io.github.jameslac.healthiswealth.core.designsystem.theme.AppThemeMode
 import io.github.jameslac.healthiswealth.core.designsystem.theme.HealthPalettePreset
 import io.github.jameslac.healthiswealth.core.designsystem.theme.SurfacePalettePreset
 import io.github.jameslac.healthiswealth.core.domain.AppBuildInfo
+import io.github.jameslac.healthiswealth.core.domain.demo.FakeHealthRepository
+import io.github.jameslac.healthiswealth.core.domain.repository.HealthRepository
 import io.github.jameslac.healthiswealth.settings.SettingsViewModel
 import io.github.jameslac.healthiswealth.update.AppUpdater
 import io.github.jameslac.healthiswealth.update.UnsupportedAppUpdater
@@ -117,6 +119,8 @@ interface AppContainer {
     val buildInfo: AppBuildInfo
     val applicationId: String
     val appUpdater: AppUpdater
+    val healthRepository: HealthRepository
+    val demoHealthRepository: FakeHealthRepository
     val themeSettingsRepository: ThemeSettingsRepository
     val onboardingSessionRepository: OnboardingSessionRepository
 
@@ -127,6 +131,8 @@ class DefaultAppContainer(
     override val buildInfo: AppBuildInfo,
     override val applicationId: String,
     override val appUpdater: AppUpdater = UnsupportedAppUpdater,
+    override val demoHealthRepository: FakeHealthRepository = FakeHealthRepository(),
+    override val healthRepository: HealthRepository = demoHealthRepository,
     override val themeSettingsRepository: ThemeSettingsRepository = InMemoryThemeSettingsRepository(),
     override val onboardingSessionRepository: OnboardingSessionRepository =
         InMemoryOnboardingSessionRepository()

@@ -18,16 +18,19 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
 /**
- * Multi-tab Navigation 3 state holder preserving independent per-destination [NavBackStack]
- * back stacks, chromeless full-screen [OnboardingRoute] presentation, and per-tab
+ * Multi-tab Navigation 3 state holder preserving independent per-destination [NavBackStack]s,
+ * a dedicated [settingsStack] (opened from the persistent top-bar Settings action and supporting
+ * nested sub-menus), chromeless full-screen [OnboardingRoute] presentation, and per-stack
  * `SaveableStateHolder` + `ViewModelStore` scopes across tab switches and foldable resize events.
  */
 @Stable
 class AppNavigationState(
     val startDestination: TopLevelDestination = TopLevelDestination.START_DESTINATION,
     private val selectedDestinationNameState: MutableState<String>,
+    private val isSettingsActiveState: MutableState<Boolean>,
     private val isOnboardingActiveState: MutableState<Boolean>,
     val backStacks: Map<TopLevelDestination, NavBackStack<NavKey>>,
+    val settingsStack: NavBackStack<NavKey>,
     val onboardingStack: NavBackStack<NavKey>
 ) {
     init {
@@ -38,6 +41,9 @@ class AppNavigationState(
             require(stack.isNotEmpty()) {
                 "Back stack for $destination must contain at least its root route"
             }
+        }
+        require(settingsStack.isNotEmpty()) {
+            "Settings back stack must contain SettingsRoute"
         }
         require(onboardingStack.isNotEmpty()) {
             "Onboarding back stack must contain OnboardingRoute"
@@ -52,6 +58,12 @@ class AppNavigationState(
             selectedDestinationNameState.value = value.name
         }
 
+    var isSettingsActive: Boolean
+        get() = isSettingsActiveState.value
+        internal set(value) {
+            isSettingsActiveState.value = value
+        }
+
     var isOnboardingActive: Boolean
         get() = isOnboardingActiveState.value
         internal set(value) {
@@ -60,18 +72,34 @@ class AppNavigationState(
 
     /**
      * `true` when bottom `NavigationBar` or leading `NavigationRail` chrome should be shown.
+     * Hidden only during chromeless full-screen [OnboardingRoute].
      */
     val shouldShowNavigationChrome: Boolean
         get() = !isOnboardingActive
+
+    /**
+     * `true` when the persistent top Quick-Stats & Settings utility bar should be shown.
+     * Hidden during chromeless onboarding and while already inside the Settings flow.
+     */
+    val shouldShowPersistentTopBar: Boolean
+        get() = !isOnboardingActive && !isSettingsActive
+
+    /**
+     * Tab highlighted as selected in `NavigationBar` / `NavigationRail`, or `null` when viewing
+     * the top-bar Settings flow so tapping any tab (including the previously active tab) returns
+     * directly to that tab in a single tap.
+     */
+    val highlightedTabDestination: TopLevelDestination?
+        get() = if (isSettingsActive || isOnboardingActive) null else selectedDestination
 
     val currentTabBackStack: NavBackStack<NavKey>
         get() = backStacks.getValue(selectedDestination)
 
     val currentRoute: NavKey
-        get() = if (isOnboardingActive) {
-            onboardingStack.last()
-        } else {
-            currentTabBackStack.last()
+        get() = when {
+            isOnboardingActive -> onboardingStack.last()
+            isSettingsActive -> settingsStack.last()
+            else -> currentTabBackStack.last()
         }
 
     /**
@@ -79,6 +107,7 @@ class AppNavigationState(
      */
     val canNavigateBack: Boolean
         get() = isOnboardingActive ||
+            isSettingsActive ||
             currentTabBackStack.size > 1 ||
             selectedDestination != startDestination
 
@@ -94,9 +123,9 @@ class AppNavigationState(
     }
 
     /**
-     * Decorates every tab's back stack with its own `SaveableStateHolder` and `ViewModelStore`
-     * decorators so switching tabs or folding/unfolding a device never discards scroll position,
-     * saved UI state, or entry-scoped ViewModels.
+     * Decorates every tab's back stack plus the Settings and Onboarding stacks with their own
+     * `SaveableStateHolder` and `ViewModelStore` decorators so switching tabs, opening Settings
+     * sub-menus, or folding/unfolding a device never discards scroll position or ViewModels.
      */
     @Composable
     fun toDecoratedEntries(entryProvider: (NavKey) -> NavEntry<NavKey>): List<NavEntry<NavKey>> {
@@ -117,6 +146,15 @@ class AppNavigationState(
                 )
             }
         }
+        val settingsDecorators = listOf(
+            rememberSaveableStateHolderNavEntryDecorator<NavKey>(),
+            rememberViewModelStoreNavEntryDecorator<NavKey>()
+        )
+        val decoratedSettings = rememberDecoratedNavEntries(
+            backStack = settingsStack,
+            entryDecorators = settingsDecorators,
+            entryProvider = entryProvider
+        )
         val onboardingDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator<NavKey>(),
             rememberViewModelStoreNavEntryDecorator<NavKey>()
@@ -127,21 +165,24 @@ class AppNavigationState(
             entryProvider = entryProvider
         )
 
-        val activeTabEntries = activeDestinationsInUse().flatMap { destination ->
-            decoratedByTab[destination].orEmpty()
-        }
-        return if (isOnboardingActive) {
-            activeTabEntries + decoratedOnboarding
-        } else {
-            activeTabEntries
+        return buildList {
+            for (destination in activeDestinationsInUse()) {
+                addAll(decoratedByTab[destination].orEmpty())
+            }
+            if (isSettingsActive) {
+                addAll(decoratedSettings)
+            }
+            if (isOnboardingActive) {
+                addAll(decoratedOnboarding)
+            }
         }
     }
 }
 
 /**
  * Remembers an [AppNavigationState] backed by multiplatform polymorphic serialization via
- * [AppNavSavedStateConfiguration] so all per-tab back stacks survive configuration changes,
- * foldable posture transitions, and process restoration on Android and iOS.
+ * [AppNavSavedStateConfiguration] so per-tab back stacks and Settings sub-menus survive
+ * configuration changes, foldable posture transitions, and process restoration on Android and iOS.
  */
 @Composable
 fun rememberAppNavigationState(
@@ -150,6 +191,9 @@ fun rememberAppNavigationState(
 ): AppNavigationState {
     val selectedDestinationName = rememberSaveable(startDestination) {
         mutableStateOf(startDestination.name)
+    }
+    val isSettingsActive = rememberSaveable {
+        mutableStateOf(false)
     }
     val isOnboardingActive = rememberSaveable(startInOnboarding) {
         mutableStateOf(startInOnboarding)
@@ -162,22 +206,26 @@ fun rememberAppNavigationState(
             )
         }
     }
+    val settingsStack = rememberNavBackStack(AppNavSavedStateConfiguration, SettingsRoute)
     val onboardingStack = rememberNavBackStack(AppNavSavedStateConfiguration, OnboardingRoute)
 
-    return remember(startDestination, backStacks, onboardingStack) {
+    return remember(startDestination, backStacks, settingsStack, onboardingStack) {
         AppNavigationState(
             startDestination = startDestination,
             selectedDestinationNameState = selectedDestinationName,
+            isSettingsActiveState = isSettingsActive,
             isOnboardingActiveState = isOnboardingActive,
             backStacks = backStacks,
+            settingsStack = settingsStack,
             onboardingStack = onboardingStack
         )
     }
 }
 
 /**
- * Deterministic controller mutating [AppNavigationState] in response to tab selection, drill-down
- * pushes, onboarding entry/completion, and back gestures.
+ * Deterministic controller mutating [AppNavigationState] in response to tab selection, top-bar
+ * Settings & sub-menu navigation, quick-stat drill-downs, onboarding entry/completion, and back
+ * gestures.
  */
 @Stable
 class AppNavigator(val state: AppNavigationState) {
@@ -185,14 +233,18 @@ class AppNavigator(val state: AppNavigationState) {
     val reselectEvents: SharedFlow<TopLevelDestination> = _reselectEvents.asSharedFlow()
 
     /**
-     * Switches to [destination], or when [destination] is already active, pops any drill-down
-     * routes back to [destination]'s root (or emits a reselect event if already at root).
+     * Switches to [destination] (exiting Settings or Onboarding if active), or when [destination]
+     * is already the visible tab, pops any drill-down routes back to [destination]'s root (or
+     * emits a reselect event if already at root).
      */
     fun selectTab(destination: TopLevelDestination) {
-        val wasInOnboarding = state.isOnboardingActive
+        val wasOverlayActive = state.isOnboardingActive || state.isSettingsActive
         state.isOnboardingActive = false
+        if (state.isSettingsActive) {
+            closeSettings()
+        }
 
-        if (!wasInOnboarding && destination == state.selectedDestination) {
+        if (!wasOverlayActive && destination == state.selectedDestination) {
             val stack = state.currentTabBackStack
             if (stack.size > 1) {
                 popStackToRoot(stack)
@@ -205,25 +257,55 @@ class AppNavigator(val state: AppNavigationState) {
     }
 
     /**
-     * Navigates to any [AppRoute]: opens chromeless onboarding for [OnboardingRoute], switches
-     * tabs for top-level root routes, or pushes onto the active tab's back stack for drill-downs.
+     * Opens the Settings root menu (or pops back to [SettingsRoute] if already inside a Settings
+     * sub-menu).
+     */
+    fun openSettings() {
+        state.isOnboardingActive = false
+        if (state.settingsStack.isEmpty()) {
+            state.settingsStack.add(SettingsRoute)
+        } else {
+            popStackToRoot(state.settingsStack)
+        }
+        state.isSettingsActive = true
+    }
+
+    /**
+     * Navigates to any [AppRoute]:
+     * - Opens chromeless onboarding for [OnboardingRoute]
+     * - Opens Settings or pushes a Settings sub-menu for [SettingsFlowRoute]
+     * - Switches tabs for top-level root routes
+     * - Pushes onto the active tab's back stack for content drill-downs
      */
     fun navigate(route: AppRoute) {
-        if (route == OnboardingRoute) {
-            openOnboarding()
-            return
-        }
-
-        val matchingTopLevel = TopLevelDestination.fromRoute(route)
-        if (matchingTopLevel != null) {
-            selectTab(matchingTopLevel)
-            return
-        }
-
-        state.isOnboardingActive = false
-        val stack = state.currentTabBackStack
-        if (stack.lastOrNull() != route) {
-            stack.add(route)
+        when (route) {
+            OnboardingRoute -> openOnboarding()
+            SettingsRoute -> openSettings()
+            is SettingsFlowRoute -> {
+                state.isOnboardingActive = false
+                if (state.settingsStack.isEmpty()) {
+                    state.settingsStack.add(SettingsRoute)
+                }
+                state.isSettingsActive = true
+                if (state.settingsStack.lastOrNull() != route) {
+                    state.settingsStack.add(route)
+                }
+            }
+            else -> {
+                val matchingTopLevel = TopLevelDestination.fromRoute(route)
+                if (matchingTopLevel != null) {
+                    selectTab(matchingTopLevel)
+                } else {
+                    state.isOnboardingActive = false
+                    if (state.isSettingsActive) {
+                        closeSettings()
+                    }
+                    val stack = state.currentTabBackStack
+                    if (stack.lastOrNull() != route) {
+                        stack.add(route)
+                    }
+                }
+            }
         }
     }
 
@@ -236,21 +318,30 @@ class AppNavigator(val state: AppNavigationState) {
 
     fun completeOnboarding(targetDestination: TopLevelDestination = TopLevelDestination.START_DESTINATION) {
         state.isOnboardingActive = false
+        if (state.isSettingsActive) {
+            closeSettings()
+        }
         state.selectedDestination = targetDestination
     }
 
     /**
-     * Handles Up / Back navigation. Returns `true` if a route or non-home tab was popped, or
-     * `false` if already at the root of [AppNavigationState.startDestination].
+     * Handles Up / Back navigation across Onboarding, Settings sub-menus, and per-tab stacks.
      */
     fun goBack(): Boolean {
-        if (state.isOnboardingActive) {
-            state.isOnboardingActive = false
-            return true
-        }
-
         val currentStack = state.currentTabBackStack
         return when {
+            state.isOnboardingActive -> {
+                state.isOnboardingActive = false
+                true
+            }
+            state.isSettingsActive -> {
+                if (state.settingsStack.size > 1) {
+                    state.settingsStack.removeAt(state.settingsStack.lastIndex)
+                } else {
+                    closeSettings()
+                }
+                true
+            }
             currentStack.size > 1 -> {
                 currentStack.removeAt(currentStack.lastIndex)
                 true
@@ -261,6 +352,11 @@ class AppNavigator(val state: AppNavigationState) {
             }
             else -> false
         }
+    }
+
+    private fun closeSettings() {
+        popStackToRoot(state.settingsStack)
+        state.isSettingsActive = false
     }
 
     private fun popStackToRoot(stack: NavBackStack<NavKey>) {

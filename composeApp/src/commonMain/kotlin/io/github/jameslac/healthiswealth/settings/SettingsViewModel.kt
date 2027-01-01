@@ -1,6 +1,7 @@
 package io.github.jameslac.healthiswealth.settings
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.jameslac.healthiswealth.core.designsystem.theme.AppThemeMode
@@ -10,12 +11,26 @@ import io.github.jameslac.healthiswealth.di.OnboardingSessionRepository
 import io.github.jameslac.healthiswealth.di.OnboardingSessionState
 import io.github.jameslac.healthiswealth.di.ThemeSettingsRepository
 import io.github.jameslac.healthiswealth.di.ThemeUserSettings
+import io.github.jameslac.healthiswealth.navigation.SettingsFlowRoute
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
 private const val STOP_TIMEOUT_MILLIS = 5_000L
+
+/**
+ * Extensible menu entry descriptor for the Settings hub screen so future sections (Connections,
+ * Encrypted Local Backup, Quick-Stat Customization, Privacy) can be added, renamed, or reordered
+ * without rewriting layout code.
+ */
+@Immutable
+data class SettingsMenuItem(
+    val title: String,
+    val subtitle: String,
+    val icon: ImageVector,
+    val targetRoute: SettingsFlowRoute
+)
 
 @Immutable
 data class SettingsUiState(
@@ -24,7 +39,7 @@ data class SettingsUiState(
 )
 
 /**
- * Multiplatform [ViewModel] scoped to the `SettingsRoute` Navigation 3 entry via
+ * Multiplatform [ViewModel] scoped to Navigation 3 Settings entries via
  * `rememberViewModelStoreNavEntryDecorator`.
  */
 class SettingsViewModel(

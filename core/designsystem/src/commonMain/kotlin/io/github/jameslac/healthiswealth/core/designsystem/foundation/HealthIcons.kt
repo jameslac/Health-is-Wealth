@@ -298,6 +298,51 @@ object HealthIcons {
             horizontalLineTo(14.8f)
         }
     }
+
+    val NavMore: ImageVector by lazy {
+        strokeIcon(name = "NavMore") {
+            circlePath(cx = 12f, cy = 12f, r = 9f)
+            circlePath(cx = 8f, cy = 12f, r = 1f)
+            circlePath(cx = 12f, cy = 12f, r = 1f)
+            circlePath(cx = 16f, cy = 12f, r = 1f)
+        }
+    }
+
+    val Palette: ImageVector by lazy {
+        strokeIcon(name = "Palette") {
+            // Contrast theme circle split vertically
+            circlePath(cx = 12f, cy = 12f, r = 8.8f)
+            moveTo(12f, 3.2f)
+            verticalLineTo(20.8f)
+            moveTo(12f, 7.5f)
+            lineTo(18.5f, 7.5f)
+            moveTo(12f, 12f)
+            lineTo(20.5f, 12f)
+            moveTo(12f, 16.5f)
+            lineTo(18.5f, 16.5f)
+        }
+    }
+
+    val DownloadUpdate: ImageVector by lazy {
+        strokeIcon(name = "DownloadUpdate") {
+            moveTo(12f, 4f)
+            verticalLineTo(15f)
+            moveTo(7.8f, 10.8f)
+            lineTo(12f, 15f)
+            lineTo(16.2f, 10.8f)
+            moveTo(5f, 19f)
+            horizontalLineTo(19f)
+        }
+    }
+
+    val AthleteProfile: ImageVector by lazy {
+        strokeIcon(name = "AthleteProfile") {
+            circlePath(cx = 12f, cy = 8f, r = 3.5f)
+            moveTo(5.5f, 19.5f)
+            curveTo(5.5f, 15.8f, 8.4f, 13.8f, 12f, 13.8f)
+            curveTo(15.6f, 13.8f, 18.5f, 15.8f, 18.5f, 19.5f)
+        }
+    }
 }
 
 private const val ICON_VIEWPORT_SIZE = 24f

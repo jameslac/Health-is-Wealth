@@ -203,9 +203,13 @@ class DesignSystemTokensTest {
             HealthIcons.NavTrends,
             HealthIcons.NavCoach,
             HealthIcons.NavChallenges,
+            HealthIcons.NavMore,
             HealthIcons.NavSettings,
             HealthIcons.ArrowBack,
-            HealthIcons.Wearable
+            HealthIcons.Wearable,
+            HealthIcons.Palette,
+            HealthIcons.DownloadUpdate,
+            HealthIcons.AthleteProfile
         )
         assertEquals(navIcons.size, navIcons.map { it.name }.toSet().size)
         for (icon in navIcons) {

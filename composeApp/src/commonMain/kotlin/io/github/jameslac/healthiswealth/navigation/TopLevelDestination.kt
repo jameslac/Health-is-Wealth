@@ -4,11 +4,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import io.github.jameslac.healthiswealth.core.designsystem.foundation.HealthIcons
 
 /**
- * Canonical 5-tab top-level navigation architecture across Milestone 1–5.
+ * Primary top-level tab slots in the bottom `NavigationBar` (`< 600dp`) and leading
+ * `NavigationRail` (`>= 600dp`).
  *
- * Milestone 4 ([Coach]) and Milestone 5 ([Challenges]) slots are reserved upfront in the route
- * and back-stack contracts so future feature modules plug in without restructuring navigation,
- * while [visibleDestinations] exposes only active destinations in the Milestone 1 bar and rail.
+ * Settings lives in the persistent top utility bar (alongside customizable quick-stat badges) so
+ * the 5-slot primary navigation budget stays dedicated to health & activity views ([Today],
+ * [Trends], reserved [Coach] & [Challenges], and a Garmin Connect-inspired [More] catch-all hub).
+ * Tab names and groupings are intentionally modular so they can evolve as workout, coach, and
+ * challenge flows mature.
  */
 enum class TopLevelDestination(
     val label: String,
@@ -38,9 +41,9 @@ enum class TopLevelDestination(
         isVisibleInShell = false,
         plannedMilestone = "Milestone 5"
     ),
-    Settings(
-        label = "Settings",
-        rootRoute = SettingsRoute,
+    More(
+        label = "More",
+        rootRoute = MoreRoute,
         isVisibleInShell = true
     );
 
@@ -50,7 +53,7 @@ enum class TopLevelDestination(
             Trends -> HealthIcons.NavTrends
             Coach -> HealthIcons.NavCoach
             Challenges -> HealthIcons.NavChallenges
-            Settings -> HealthIcons.NavSettings
+            More -> HealthIcons.NavMore
         }
 
     companion object {

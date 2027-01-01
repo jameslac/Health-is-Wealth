@@ -64,8 +64,8 @@ The project is organized into decoupled **Kotlin Multiplatform** modules (`commo
 ```text
 Health-is-Wealth/
 ├── androidApp/                   # [Initialized] Thin Android app wrapper (HealthIsWealthApplication, MainActivity, manifest, resources, signing, R8, updater)
-├── composeApp/                   # [Initialized] Shared Compose Multiplatform KMP library, 5-tab Navigation 3 adaptive shell (bar/rail), Onboarding, Settings, AppContainer DI
-│   ├── src/commonMain/           # Shared App composable, polymorphic NavKey routes, per-tab back stacks, AppContainer & shell/settings screens
+├── composeApp/                   # [Initialized] Shared Compose Multiplatform KMP library, Navigation 3 adaptive shell (bar/rail), persistent Quick-Stats + Settings top bar, More hub, Settings sub-menus, AppContainer DI
+│   ├── src/commonMain/           # Shared App composable, polymorphic NavKey routes, per-tab & Settings sub-menu back stacks, Quick-Stats header, AppContainer & shell screens
 │   └── src/iosMain/              # iOS mainViewController() ComposeUIViewController entrypoint
 ├── iosApp/                       # [Initialized] Thin Xcode project hosting the compiled KMP ComposeApp framework
 ├── core/
@@ -83,8 +83,8 @@ Health-is-Wealth/
 │   ├── fitbit/                   # Fitbit Web API integration (for Fitbit users)
 │   └── health-connect/           # androidMain: On-device Android Health Connect bridge (including sideloaded-APK rationale & BAL rules)
 ├── feature/                      # [Planned]
-│   ├── dashboard/                # Daily overview, customizable metric pillars, accessible trend charts & drill-downs
-│   ├── connections/              # First-run onboarding, wearable connections, AthleteProfile, encrypted local backup/restore, settings
+│   ├── dashboard/                # Daily overview, customizable metric pillars & pinned top-bar quick-stat badges, accessible trend charts & drill-downs
+│   ├── connections/              # First-run onboarding, wearable connections, AthleteProfile, quick-stat customization, encrypted local backup/restore, settings sub-menus
 │   ├── ai-coach/                 # Google Health-inspired conversational insights, context preview & model-tier controls
 │   └── challenges/               # Friend challenges, visual leaderboards, invite QR/links, progress share cards
 └── backend/                      # [Planned — outside Gradle Android/iOS module graph]

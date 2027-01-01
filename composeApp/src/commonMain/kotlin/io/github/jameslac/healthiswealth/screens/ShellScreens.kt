@@ -23,7 +23,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,108 +48,6 @@ import io.github.jameslac.healthiswealth.navigation.TopLevelDestination
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
-@Immutable
-private data class SyntheticMetricSample(
-    val id: String,
-    val title: String,
-    val value: String,
-    val unit: String? = null,
-    val category: HealthCategory,
-    val status: HealthStatus,
-    val statusLabel: String? = null,
-    val deltaText: String,
-    val subtitle: String,
-    val detailNotes: String
-)
-
-@Immutable
-private data class SyntheticWorkoutSample(
-    val id: String,
-    val title: String,
-    val duration: String,
-    val status: HealthStatus,
-    val statusLabel: String,
-    val deltaText: String,
-    val subtitle: String,
-    val detailNotes: String
-)
-
-private val SAMPLE_TODAY_METRICS: List<SyntheticMetricSample> = listOf(
-    SyntheticMetricSample(
-        id = "daily_recovery",
-        title = "Daily Recovery",
-        value = "84",
-        unit = "/ 100",
-        category = HealthCategory.Recovery,
-        status = HealthStatus.Optimal,
-        deltaText = "+9 pts vs 30d rolling baseline",
-        subtitle = "Synthesized from overnight HRV, RHR, and sleep",
-        detailNotes = "App-synthesized Tier 2 pillar combining overnight HRV RMSSD (+6 ms above " +
-            "7d baseline), resting HR (49 bpm), and sleep efficiency (91%)."
-    ),
-    SyntheticMetricSample(
-        id = "overnight_hrv",
-        title = "Overnight HRV (RMSSD)",
-        value = "62",
-        unit = "ms",
-        category = HealthCategory.Vitals,
-        status = HealthStatus.Moderate,
-        deltaText = "Within 7d normal range (58–66 ms)",
-        subtitle = "Demo preview · Zero personal data",
-        detailNotes = "Tier 1 raw overnight RMSSD average attributed to wake date so travel and " +
-            "DST transitions never skew 7-day or 30-day rolling baselines."
-    ),
-    SyntheticMetricSample(
-        id = "sleep_duration",
-        title = "Sleep Duration",
-        value = "6h 18m",
-        category = HealthCategory.Sleep,
-        status = HealthStatus.Attention,
-        statusLabel = "Below target",
-        deltaText = "-1h 12m vs 7h 30m sleep need",
-        subtitle = "Deep 1h 24m · REM 1h 32m · Light 3h 22m",
-        detailNotes = "Full stage timeline, baseline band charts, and 30-day synthetic demo " +
-            "repository wire into :feature:dashboard in Steps 3–5 (#24–#26)."
-    ),
-    SyntheticMetricSample(
-        id = "day_strain_load",
-        title = "Cardio & Activity Load",
-        value = "68",
-        unit = "pts",
-        category = HealthCategory.Load,
-        status = HealthStatus.Optimal,
-        statusLabel = "Balanced",
-        deltaText = "8,940 steps · 540 active kcal",
-        subtitle = "1 threshold run + active recovery walk",
-        detailNotes = "Combines heart-rate zone time-in-zone impulse with daily active energy " +
-            "expenditure across deduplicated wearable sources."
-    )
-)
-
-private val SAMPLE_WORKOUTS: List<SyntheticWorkoutSample> = listOf(
-    SyntheticWorkoutSample(
-        id = "workout_tempo_run",
-        title = "Threshold Tempo Run",
-        duration = "48m 12s",
-        status = HealthStatus.Optimal,
-        statusLabel = "Zone 4 Focus",
-        deltaText = "8.6 km · Avg HR 164 bpm · 512 kcal",
-        subtitle = "Synthetic .FIT sample · Yesterday 07:15",
-        detailNotes = "20m warm-up in Zone 2, 20m sustained threshold block at 168–173 bpm, " +
-            "and 8m easy cool-down."
-    ),
-    SyntheticWorkoutSample(
-        id = "workout_aerobic_ride",
-        title = "Zone 2 Aerobic Endurance Ride",
-        duration = "1h 15m",
-        status = HealthStatus.Moderate,
-        statusLabel = "Aerobic Base",
-        deltaText = "34.2 km · Avg HR 138 bpm · 620 kcal",
-        subtitle = "Synthetic .FIT sample · 3 days ago",
-        detailNotes = "Steady aerobic base session staying 92% within Zone 2 heart-rate cap."
-    )
-)
-
 private val TREND_WINDOWS: List<String> = listOf("7D", "30D", "90D")
 
 /**
@@ -164,7 +61,6 @@ fun TodayShellScreen(
     entryMode: DataEntryMode,
     onMetricClick: (String) -> Unit,
     onOpenOnboarding: () -> Unit,
-    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     reselectEvents: Flow<TopLevelDestination> = emptyFlow()
 ) {
@@ -208,8 +104,7 @@ fun TodayShellScreen(
 
             DemoModeBannerCard(
                 entryMode = entryMode,
-                onOpenOnboarding = onOpenOnboarding,
-                onOpenSettings = onOpenSettings
+                onOpenOnboarding = onOpenOnboarding
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -219,7 +114,7 @@ fun TodayShellScreen(
                 )
                 AdaptiveCardGrid(
                     useTwoColumns = useTwoColumns,
-                    cards = SAMPLE_TODAY_METRICS.map { sample ->
+                    cards = SYNTHETIC_DEMO_METRICS.map { sample ->
                         {
                             HealthMetricCard(
                                 title = sample.title,
@@ -242,9 +137,8 @@ fun TodayShellScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DemoModeBannerCard(entryMode: DataEntryMode, onOpenOnboarding: () -> Unit, onOpenSettings: () -> Unit) {
+private fun DemoModeBannerCard(entryMode: DataEntryMode, onOpenOnboarding: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -261,23 +155,15 @@ private fun DemoModeBannerCard(entryMode: DataEntryMode, onOpenOnboarding: () ->
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(onClick = onOpenOnboarding) {
-                    Text("First-Run Welcome")
-                }
-                OutlinedButton(onClick = onOpenSettings) {
-                    Text("Appearance & Updates")
-                }
+            OutlinedButton(onClick = onOpenOnboarding) {
+                Text("First-Run Welcome")
             }
         }
     }
 }
 
 /**
- * Step 2 (`#23`) shell screen for `TrendsRoute` (multi-day trends + workout log) prior to Step 5
+ * Step 2 (`#23`) shell screen for `TrendsRoute` (rolling baselines & workout log) prior to Step 5
  * (`#26`) shared Canvas charts. Includes saveable window selection (`7D`/`30D`/`90D`) and workout
  * drill-downs to verify independent per-tab state preservation.
  */
@@ -344,7 +230,7 @@ fun TrendsShellScreen(
                 )
                 AdaptiveCardGrid(
                     useTwoColumns = useTwoColumns,
-                    cards = SAMPLE_TODAY_METRICS.take(2).map { sample ->
+                    cards = SYNTHETIC_DEMO_METRICS.take(2).map { sample ->
                         {
                             HealthMetricCard(
                                 title = "${sample.title} ($selectedWindow)",
@@ -368,7 +254,7 @@ fun TrendsShellScreen(
                 )
                 AdaptiveCardGrid(
                     useTwoColumns = useTwoColumns,
-                    cards = SAMPLE_WORKOUTS.map { workout ->
+                    cards = SYNTHETIC_DEMO_WORKOUTS.map { workout ->
                         {
                             HealthMetricCard(
                                 title = workout.title,
@@ -396,7 +282,7 @@ fun TrendsShellScreen(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MetricDetailShellScreen(metricId: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
-    val sample = SAMPLE_TODAY_METRICS.firstOrNull { it.id == metricId }
+    val sample = SYNTHETIC_DEMO_METRICS.firstOrNull { it.id == metricId }
     var selectedWindow by rememberSaveable(metricId) { mutableStateOf(TREND_WINDOWS[1]) }
 
     AdaptivePageContainer(
@@ -458,7 +344,7 @@ fun MetricDetailShellScreen(metricId: String, onBack: () -> Unit, modifier: Modi
  */
 @Composable
 fun WorkoutDetailShellScreen(workoutId: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
-    val workout = SAMPLE_WORKOUTS.firstOrNull { it.id == workoutId }
+    val workout = SYNTHETIC_DEMO_WORKOUTS.firstOrNull { it.id == workoutId }
 
     AdaptivePageContainer(
         modifier = modifier
@@ -511,7 +397,7 @@ fun ReservedDestinationShellScreen(
     onReturnToToday: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val milestoneLabel = destination.plannedMilestone ?: " a future milestone"
+    val milestoneLabel = destination.plannedMilestone ?: "a future milestone"
     AdaptivePageContainer(
         modifier = modifier
             .fillMaxSize()
@@ -529,7 +415,7 @@ fun ReservedDestinationShellScreen(
 }
 
 @Composable
-private fun DrillDownTopBar(title: String, onBack: () -> Unit) {
+internal fun DrillDownTopBar(title: String, onBack: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -587,8 +473,7 @@ private fun TodayShellScreenPreview() {
                 appName = "Health is Wealth",
                 entryMode = DataEntryMode.DemoData,
                 onMetricClick = {},
-                onOpenOnboarding = {},
-                onOpenSettings = {}
+                onOpenOnboarding = {}
             )
         }
     }

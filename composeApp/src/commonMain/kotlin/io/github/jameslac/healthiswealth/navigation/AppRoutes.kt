@@ -32,7 +32,8 @@ data object OnboardingRoute : AppRoute
 data object TodayRoute : AppRoute
 
 /**
- * Top-level Tab 2: Multi-day trends overview and workout log.
+ * Top-level Tab 2: Rolling trends & workout history (tab role/naming kept flexible as workout and
+ * trend views evolve).
  */
 @Serializable
 data object TrendsRoute : AppRoute
@@ -51,11 +52,79 @@ data object CoachRoute : AppRoute
 data object ChallengesRoute : AppRoute
 
 /**
- * Top-level Tab 5: Appearance & health palettes, wearable connections, local backup, build
- * metadata, and Android GitHub Releases app updates.
+ * Top-level Tab 5: Garmin Connect-inspired catch-all directory for deeper sub-categories that do
+ * not need a dedicated primary front-page tab.
  */
 @Serializable
-data object SettingsRoute : AppRoute
+data object MoreRoute : AppRoute
+
+/**
+ * Sub-categories reachable from [MoreRoute]. Designed to expand or reorganize cleanly as new
+ * integrations and health domains land.
+ */
+@Serializable
+enum class MoreSectionId(val title: String, val subtitle: String) {
+    WorkoutLog(
+        title = "Workout Log",
+        subtitle = "Recorded sessions, heart-rate zones, and activity breakdowns"
+    ),
+    VitalsCatalog(
+        title = "All Vitals & Baselines",
+        subtitle = "Complete Tier 1 biometrics and Tier 2 synthesized pillars"
+    ),
+    WearableConnections(
+        title = "Wearable Connections",
+        subtitle = "Garmin Personal API, Apple HealthKit, Polar & Health Connect (Milestones 2–3)"
+    ),
+    AthleteProfile(
+        title = "Athlete Profile & Targets",
+        subtitle = "Heart-rate zones, sleep need, and unit preferences (Milestone 2)"
+    )
+}
+
+/**
+ * Drill-down screen for an individual [MoreSectionId] inside the `More` tab's back stack.
+ */
+@Serializable
+data class MoreSectionRoute(val sectionId: MoreSectionId) : AppRoute
+
+/**
+ * Marker interface for routes hosted inside the dedicated Settings navigation stack (opened from
+ * the persistent top-bar Settings icon).
+ */
+@Serializable
+sealed interface SettingsFlowRoute : AppRoute
+
+/**
+ * Settings root menu screen listing extensible sub-menus rather than one long scrolling page.
+ */
+@Serializable
+data object SettingsRoute : SettingsFlowRoute
+
+/**
+ * Settings sub-menu: Light/dark mode, Surface Theme, and colorblind-safe Health Signal Palette.
+ */
+@Serializable
+data object SettingsAppearanceRoute : SettingsFlowRoute
+
+/**
+ * Settings sub-menu: Active data source mode, first-run welcome screen access, and Milestone 2
+ * local backup / wearable connection overview.
+ */
+@Serializable
+data object SettingsDataOnboardingRoute : SettingsFlowRoute
+
+/**
+ * Settings sub-menu: Android GitHub Releases updater (`Stable` & `Preview (Open PRs)` channels).
+ */
+@Serializable
+data object SettingsUpdatesRoute : SettingsFlowRoute
+
+/**
+ * Settings sub-menu: Installed build metadata and local-first privacy architecture details.
+ */
+@Serializable
+data object SettingsAboutRoute : SettingsFlowRoute
 
 /**
  * Drill-down route for inspecting an individual biometric or synthesized pillar across 7d/30d/90d.

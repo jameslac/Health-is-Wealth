@@ -58,12 +58,14 @@ class InMemoryThemeSettingsRepository(initialSettings: ThemeUserSettings = Theme
 /**
  * Active data-source mode chosen from the first-run welcome flow or Demo Mode banner.
  */
-enum class DataEntryMode(val badgeLabel: String, val summaryText: String) {
+enum class DataEntryMode(val displayName: String, val badgeLabel: String, val summaryText: String) {
     DemoData(
+        displayName = "Demo Data Mode",
         badgeLabel = "DEMO DATA MODE",
         summaryText = "Exploring synthetic local sample data — zero personal records or network calls."
     ),
     WearablePreview(
+        displayName = "Wearable Setup Preview",
         badgeLabel = "WEARABLE SETUP PREVIEW",
         summaryText = "Garmin Personal API & encrypted SecretStore setup land in Milestones 2–3; " +
             "showing synthetic sample metrics meanwhile."

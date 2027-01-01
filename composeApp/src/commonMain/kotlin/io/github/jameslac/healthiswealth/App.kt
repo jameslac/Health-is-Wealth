@@ -26,26 +26,40 @@ import io.github.jameslac.healthiswealth.navigation.AppNavigator
 import io.github.jameslac.healthiswealth.navigation.ChallengesRoute
 import io.github.jameslac.healthiswealth.navigation.CoachRoute
 import io.github.jameslac.healthiswealth.navigation.MetricDetailRoute
+import io.github.jameslac.healthiswealth.navigation.MoreRoute
+import io.github.jameslac.healthiswealth.navigation.MoreSectionRoute
 import io.github.jameslac.healthiswealth.navigation.OnboardingRoute
+import io.github.jameslac.healthiswealth.navigation.SettingsAboutRoute
+import io.github.jameslac.healthiswealth.navigation.SettingsAppearanceRoute
+import io.github.jameslac.healthiswealth.navigation.SettingsDataOnboardingRoute
 import io.github.jameslac.healthiswealth.navigation.SettingsRoute
+import io.github.jameslac.healthiswealth.navigation.SettingsUpdatesRoute
 import io.github.jameslac.healthiswealth.navigation.TodayRoute
 import io.github.jameslac.healthiswealth.navigation.TopLevelDestination
 import io.github.jameslac.healthiswealth.navigation.TrendsRoute
 import io.github.jameslac.healthiswealth.navigation.WorkoutDetailRoute
 import io.github.jameslac.healthiswealth.navigation.rememberAppNavigationState
+import io.github.jameslac.healthiswealth.screens.DEFAULT_DEMO_QUICK_STATS
 import io.github.jameslac.healthiswealth.screens.MetricDetailShellScreen
+import io.github.jameslac.healthiswealth.screens.MoreSectionShellScreen
+import io.github.jameslac.healthiswealth.screens.MoreShellScreen
 import io.github.jameslac.healthiswealth.screens.OnboardingScreen
 import io.github.jameslac.healthiswealth.screens.ReservedDestinationShellScreen
 import io.github.jameslac.healthiswealth.screens.TodayShellScreen
 import io.github.jameslac.healthiswealth.screens.TrendsShellScreen
 import io.github.jameslac.healthiswealth.screens.WorkoutDetailShellScreen
+import io.github.jameslac.healthiswealth.settings.SettingsAboutScreen
+import io.github.jameslac.healthiswealth.settings.SettingsAppearanceRouteScreen
+import io.github.jameslac.healthiswealth.settings.SettingsDataOnboardingRouteScreen
 import io.github.jameslac.healthiswealth.settings.SettingsRouteScreen
+import io.github.jameslac.healthiswealth.settings.SettingsUpdatesScreen
 import io.github.jameslac.healthiswealth.update.AppUpdater
 import io.github.jameslac.healthiswealth.update.UnsupportedAppUpdater
 
 /**
  * Shared Compose Multiplatform entrypoint wiring [AppContainer], [HealthIsWealthTheme],
- * type-safe Navigation 3 per-tab back stacks, and the adaptive foldable bar/rail shell.
+ * type-safe Navigation 3 per-tab + Settings sub-menu back stacks, persistent quick-stat badges,
+ * and the adaptive foldable bar/rail shell.
  */
 @Composable
 fun App(appContainer: AppContainer, modifier: Modifier = Modifier) {
@@ -85,7 +99,6 @@ fun App(appContainer: AppContainer, modifier: Modifier = Modifier) {
                         navigator.navigate(MetricDetailRoute(metricId = metricId))
                     },
                     onOpenOnboarding = navigator::openOnboarding,
-                    onOpenSettings = { navigator.selectTab(TopLevelDestination.Settings) },
                     reselectEvents = navigator.reselectEvents
                 )
             }
@@ -112,10 +125,59 @@ fun App(appContainer: AppContainer, modifier: Modifier = Modifier) {
                     onReturnToToday = { navigator.selectTab(TopLevelDestination.Today) }
                 )
             }
+            entry<MoreRoute> {
+                MoreShellScreen(
+                    onSelectSection = { sectionId ->
+                        navigator.navigate(MoreSectionRoute(sectionId = sectionId))
+                    },
+                    reselectEvents = navigator.reselectEvents
+                )
+            }
+            entry<MoreSectionRoute> { route ->
+                MoreSectionShellScreen(
+                    sectionId = route.sectionId,
+                    onMetricClick = { metricId ->
+                        navigator.navigate(MetricDetailRoute(metricId = metricId))
+                    },
+                    onWorkoutClick = { workoutId ->
+                        navigator.navigate(WorkoutDetailRoute(workoutId = workoutId))
+                    },
+                    onOpenOnboarding = navigator::openOnboarding,
+                    onBack = { navigator.goBack() }
+                )
+            }
             entry<SettingsRoute> {
                 SettingsRouteScreen(
                     appContainer = appContainer,
-                    onOpenOnboarding = navigator::openOnboarding
+                    onSelectSubMenu = navigator::navigate,
+                    onCloseSettings = { navigator.goBack() }
+                )
+            }
+            entry<SettingsAppearanceRoute> {
+                SettingsAppearanceRouteScreen(
+                    appContainer = appContainer,
+                    onBack = { navigator.goBack() }
+                )
+            }
+            entry<SettingsDataOnboardingRoute> {
+                SettingsDataOnboardingRouteScreen(
+                    appContainer = appContainer,
+                    onOpenOnboarding = navigator::openOnboarding,
+                    onBack = { navigator.goBack() }
+                )
+            }
+            entry<SettingsUpdatesRoute> {
+                SettingsUpdatesScreen(
+                    buildInfo = appContainer.buildInfo,
+                    appUpdater = appContainer.appUpdater,
+                    onBack = { navigator.goBack() }
+                )
+            }
+            entry<SettingsAboutRoute> {
+                SettingsAboutScreen(
+                    buildInfo = appContainer.buildInfo,
+                    applicationId = appContainer.applicationId,
+                    onBack = { navigator.goBack() }
                 )
             }
             entry<MetricDetailRoute> { route ->
@@ -141,6 +203,7 @@ fun App(appContainer: AppContainer, modifier: Modifier = Modifier) {
         AdaptiveNavigationShell(
             navigationState = navigationState,
             navigator = navigator,
+            quickStats = DEFAULT_DEMO_QUICK_STATS,
             entryProvider = navEntryProvider,
             modifier = modifier
         )

@@ -34,14 +34,15 @@ import io.github.jameslac.healthiswealth.core.designsystem.component.HealthWindo
  * - Leading [NavigationRail] on unfolded foldables and tablets (`>= 600.dp`, via
  *   [HealthWindowWidthClass.useNavigationRail])
  *
- * Keeps a **single stable [NavDisplay] call site** in the composition tree across bar ↔ rail
- * transitions and chromeless onboarding transitions so back stacks, scroll positions, and
- * entry-scoped ViewModels are preserved seamlessly across fold/unfold posture changes.
+ * Also docks [PersistentQuickStatsTopBar] (pinned quick-stat badges + top-right Settings icon)
+ * across tab screens while keeping a **single stable [NavDisplay] call site** in the composition
+ * tree so back stacks, scroll positions, and entry-scoped ViewModels survive fold/unfold transitions.
  */
 @Composable
 fun AdaptiveNavigationShell(
     navigationState: AppNavigationState,
     navigator: AppNavigator,
+    quickStats: List<QuickStatBadgeItem>,
     entryProvider: (NavKey) -> NavEntry<NavKey>,
     modifier: Modifier = Modifier,
     destinations: List<TopLevelDestination> = TopLevelDestination.visibleDestinations
@@ -50,6 +51,7 @@ fun AdaptiveNavigationShell(
         val widthClass = HealthWindowWidthClass.fromWidth(maxWidth)
         val useNavigationRail = widthClass.useNavigationRail
         val showChrome = navigationState.shouldShowNavigationChrome
+        val highlightedDestination = navigationState.highlightedTabDestination
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -58,7 +60,7 @@ fun AdaptiveNavigationShell(
                 if (showChrome && !useNavigationRail) {
                     HealthBottomNavigationBar(
                         destinations = destinations,
-                        selectedDestination = navigationState.selectedDestination,
+                        selectedDestination = highlightedDestination,
                         onSelectDestination = navigator::selectTab
                     )
                 }
@@ -72,7 +74,7 @@ fun AdaptiveNavigationShell(
                 if (showChrome && useNavigationRail) {
                     HealthSideNavigationRail(
                         destinations = destinations,
-                        selectedDestination = navigationState.selectedDestination,
+                        selectedDestination = highlightedDestination,
                         onSelectDestination = navigator::selectTab
                     )
                     VerticalDivider(
@@ -81,12 +83,32 @@ fun AdaptiveNavigationShell(
                     )
                 }
 
-                Box(modifier = Modifier.weight(1f).fillMaxSize()) {
-                    NavDisplay(
-                        entries = navigationState.toDecoratedEntries(entryProvider),
-                        onBack = { navigator.goBack() },
-                        modifier = Modifier.fillMaxSize()
-                    )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxSize()
+                ) {
+                    if (navigationState.shouldShowPersistentTopBar) {
+                        PersistentQuickStatsTopBar(
+                            quickStats = quickStats,
+                            onQuickStatClick = { metricId ->
+                                navigator.navigate(MetricDetailRoute(metricId = metricId))
+                            },
+                            onOpenSettings = navigator::openSettings
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxSize()
+                    ) {
+                        NavDisplay(
+                            entries = navigationState.toDecoratedEntries(entryProvider),
+                            onBack = { navigator.goBack() },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                 }
             }
         }
@@ -96,7 +118,7 @@ fun AdaptiveNavigationShell(
 @Composable
 private fun HealthBottomNavigationBar(
     destinations: List<TopLevelDestination>,
-    selectedDestination: TopLevelDestination,
+    selectedDestination: TopLevelDestination?,
     onSelectDestination: (TopLevelDestination) -> Unit
 ) {
     NavigationBar(
@@ -124,7 +146,7 @@ private fun HealthBottomNavigationBar(
 @Composable
 private fun HealthSideNavigationRail(
     destinations: List<TopLevelDestination>,
-    selectedDestination: TopLevelDestination,
+    selectedDestination: TopLevelDestination?,
     onSelectDestination: (TopLevelDestination) -> Unit
 ) {
     NavigationRail(

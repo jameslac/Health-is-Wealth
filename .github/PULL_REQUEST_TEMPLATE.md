@@ -5,7 +5,7 @@
 ## Verification
 
 <!-- List the tests, linters, or manual checks run locally. -->
-- [ ] `./gradlew :core:domain:jvmTest :core:designsystem:testAndroidHostTest :androidApp:testDebugUnitTest`
+- [ ] `./gradlew :core:domain:jvmTest :core:designsystem:testAndroidHostTest :composeApp:testAndroidHostTest :androidApp:testDebugUnitTest`
 - [ ] `./gradlew :androidApp:lintDebug`
 - [ ] `bash .github/scripts/check-sensitive-files.sh`
 

@@ -134,7 +134,7 @@ jobs:
           fi
 
       - name: Run unit tests
-        run: ./gradlew :core:domain:jvmTest :core:designsystem:testAndroidHostTest :androidApp:testDebugUnitTest --stacktrace
+        run: ./gradlew :core:domain:jvmTest :core:designsystem:testAndroidHostTest :composeApp:testAndroidHostTest :androidApp:testDebugUnitTest --stacktrace
 
       - name: Run Android Lint
         run: ./gradlew :androidApp:lintDebug --stacktrace
@@ -323,5 +323,6 @@ jobs:
             :core:designsystem:iosSimulatorArm64Test \
             :composeApp:compileKotlinIosArm64 \
             :composeApp:compileKotlinIosSimulatorArm64 \
+            :composeApp:iosSimulatorArm64Test \
             :composeApp:linkDebugFrameworkIosSimulatorArm64 \
             --stacktrace

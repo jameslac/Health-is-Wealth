@@ -197,16 +197,16 @@ fun SettingsDataOnboardingScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "Pinned Top-Bar Quick Stats (Planned Customization)",
+                        text = "Customizable Quick Stats & Tab Bar (Planned)",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "The persistent top bar currently pins synthetic demo badges " +
-                            "(Recovery, HRV, Sleep, Load). As domain models and local preferences " +
-                            "land, you will be able to pick and reorder which data points stay " +
-                            "pinned across screens.",
+                        text = "As domain models and local preferences land, you will be able " +
+                            "to pick which quick-stat badges stay pinned in the top bar and " +
+                            "customize your primary tab bar slots directly from the destinations " +
+                            "in More.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

@@ -252,24 +252,35 @@ object HealthIcons {
 
     val NavSettings: ImageVector by lazy {
         strokeIcon(name = "NavSettings") {
-            // Top slider track & knob
-            moveTo(4f, 7f)
-            horizontalLineTo(12f)
-            moveTo(16f, 7f)
-            horizontalLineTo(20f)
-            circlePath(cx = 14f, cy = 7f, r = 2f)
-            // Middle slider track & knob
-            moveTo(4f, 12f)
-            horizontalLineTo(8f)
-            moveTo(12f, 12f)
-            horizontalLineTo(20f)
-            circlePath(cx = 10f, cy = 12f, r = 2f)
-            // Bottom slider track & knob
-            moveTo(4f, 17f)
-            horizontalLineTo(13f)
-            moveTo(17f, 17f)
-            horizontalLineTo(20f)
-            circlePath(cx = 15f, cy = 17f, r = 2f)
+            // Outer 6-tooth curved-rim gear wheel
+            moveTo(10.27f, 5.32f)
+            lineTo(10.57f, 2.41f)
+            lineTo(13.43f, 2.41f)
+            lineTo(13.73f, 5.32f)
+            curveTo(14.94f, 5.63f, 16.04f, 6.27f, 16.92f, 7.16f)
+            lineTo(19.59f, 5.96f)
+            lineTo(21.03f, 8.44f)
+            lineTo(18.65f, 10.16f)
+            curveTo(18.98f, 11.36f, 18.98f, 12.64f, 18.65f, 13.84f)
+            lineTo(21.03f, 15.56f)
+            lineTo(19.59f, 18.04f)
+            lineTo(16.92f, 16.84f)
+            curveTo(16.04f, 17.73f, 14.94f, 18.37f, 13.73f, 18.68f)
+            lineTo(13.43f, 21.59f)
+            lineTo(10.57f, 21.59f)
+            lineTo(10.27f, 18.68f)
+            curveTo(9.06f, 18.37f, 7.96f, 17.73f, 7.08f, 16.84f)
+            lineTo(4.41f, 18.04f)
+            lineTo(2.97f, 15.56f)
+            lineTo(5.35f, 13.84f)
+            curveTo(5.02f, 12.64f, 5.02f, 11.36f, 5.35f, 10.16f)
+            lineTo(2.97f, 8.44f)
+            lineTo(4.41f, 5.96f)
+            lineTo(7.08f, 7.16f)
+            curveTo(7.96f, 6.27f, 9.06f, 5.63f, 10.27f, 5.32f)
+            close()
+            // Inner gear axle
+            circlePath(cx = 12f, cy = 12f, r = 3f)
         }
     }
 

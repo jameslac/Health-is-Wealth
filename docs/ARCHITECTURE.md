@@ -64,13 +64,13 @@ The project is organized into decoupled **Kotlin Multiplatform** modules (`commo
 ```text
 Health-is-Wealth/
 ├── androidApp/                   # [Initialized] Thin Android app wrapper (HealthIsWealthApplication, MainActivity, manifest, resources, signing, R8, updater)
-├── composeApp/                   # [Initialized] Shared Compose Multiplatform KMP library, Navigation 3 adaptive shell (bar/rail), persistent Quick-Stats + Settings top bar, More hub, Settings sub-menus, AppContainer DI
+├── composeApp/                   # [Initialized] Shared Compose Multiplatform KMP library, Navigation 3 adaptive shell (bar/rail), persistent Quick-Stats + Settings gear top bar, More hub (source catalog for customizable primary tabs), Settings sub-menus, AppContainer DI
 │   ├── src/commonMain/           # Shared App composable, polymorphic NavKey routes, per-tab & Settings sub-menu back stacks, Quick-Stats header, AppContainer & shell screens
 │   └── src/iosMain/              # iOS mainViewController() ComposeUIViewController entrypoint
 ├── iosApp/                       # [Initialized] Thin Xcode project hosting the compiled KMP ComposeApp framework
 ├── core/
 │   ├── domain/                   # [Initialized] commonMain: Canonical models, time/provenance contracts, HealthConnection, scoring
-│   ├── designsystem/             # [Initialized] Shared Compose theme presets, colorblind-safe tokens, tnum typography, foldable adaptive layouts & UI primitives (charts in Step 5)
+│   ├── designsystem/             # [Initialized] Shared Compose theme presets, colorblind-safe tokens, tnum typography, foldable adaptive layouts & UI primitives (visual craft & charts in Steps 4–5)
 │   ├── security/                 # [Planned] expect/actual SecretStore (DataStore + Tink / Android Keystore; iOS Keychain)
 │   ├── database/                 # [Planned] SQLDelight schemas (.sq/.sqm), generated queries, platform drivers, migration verification
 │   ├── network/                  # [Planned] Shared Ktor client (OkHttp / Darwin), serialization, error mapping, 429 rate-limit backoff
@@ -83,8 +83,8 @@ Health-is-Wealth/
 │   ├── fitbit/                   # Fitbit Web API integration (for Fitbit users)
 │   └── health-connect/           # androidMain: On-device Android Health Connect bridge (including sideloaded-APK rationale & BAL rules)
 ├── feature/                      # [Planned]
-│   ├── dashboard/                # Daily overview, customizable metric pillars & pinned top-bar quick-stat badges, accessible trend charts & drill-downs
-│   ├── connections/              # First-run onboarding, wearable connections, AthleteProfile, quick-stat customization, encrypted local backup/restore, settings sub-menus
+│   ├── dashboard/                # Daily overview, signature pillar & radial/bar visuals, customizable metric pillars & pinned top-bar quick-stat badges, accessible trend charts & drill-downs
+│   ├── connections/              # First-run onboarding, wearable connections, AthleteProfile, customizable primary tab bar & quick stats, encrypted local backup/restore, settings sub-menus
 │   ├── ai-coach/                 # Google Health-inspired conversational insights, context preview & model-tier controls
 │   └── challenges/               # Friend challenges, visual leaderboards, invite QR/links, progress share cards
 └── backend/                      # [Planned — outside Gradle Android/iOS module graph]

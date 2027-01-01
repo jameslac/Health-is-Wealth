@@ -7,11 +7,14 @@ import io.github.jameslac.healthiswealth.core.designsystem.foundation.HealthIcon
  * Primary top-level tab slots in the bottom `NavigationBar` (`< 600dp`) and leading
  * `NavigationRail` (`>= 600dp`).
  *
- * Settings lives in the persistent top utility bar (alongside customizable quick-stat badges) so
- * the 5-slot primary navigation budget stays dedicated to health & activity views ([Today],
- * [Trends], reserved [Coach] & [Challenges], and a Garmin Connect-inspired [More] catch-all hub).
- * Tab names and groupings are intentionally modular so they can evolve as workout, coach, and
- * challenge flows mature.
+ * Designed around a **Customizable 5-Tab Bar ↔ `More` Catalog** model (inspired by Garmin Connect's
+ * editable tab bar):
+ * - **[Today]** anchors the leading slot and **[More]** anchors the trailing slot, while Settings
+ *   lives in the persistent top utility bar (gear icon alongside customizable quick-stat badges).
+ * - Up to **3 middle tab slots** (keeping total visible tabs between 3 and 5) are intended to be
+ *   user-customizable, letting users promote any destination from the [More] directory (such as
+ *   Workout Log, Trends/Baselines, AI Coach, Friend Challenges, Sleep, or Connections) directly
+ *   into their primary bar/rail while keeping unpinned items accessible inside [More].
  */
 enum class TopLevelDestination(
     val label: String,

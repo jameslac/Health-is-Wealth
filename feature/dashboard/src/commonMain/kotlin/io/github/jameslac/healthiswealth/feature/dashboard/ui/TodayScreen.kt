@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -52,6 +53,7 @@ import io.github.jameslac.healthiswealth.core.designsystem.theme.TodayLayoutPres
 import io.github.jameslac.healthiswealth.core.domain.model.profile.QuickStatMetricIds
 import io.github.jameslac.healthiswealth.core.domain.repository.HealthRepository
 import io.github.jameslac.healthiswealth.feature.dashboard.DashboardPreviewMode
+import io.github.jameslac.healthiswealth.feature.dashboard.HeroContributorChipUiModel
 import io.github.jameslac.healthiswealth.feature.dashboard.HeroSynthesisUiModel
 import io.github.jameslac.healthiswealth.feature.dashboard.PillarGaugeUiModel
 import io.github.jameslac.healthiswealth.feature.dashboard.SecondaryVitalChipUiModel
@@ -224,65 +226,78 @@ private fun TodayDateHeader(
     onStepPreviousDay: () -> Unit,
     onStepNextDay: () -> Unit
 ) {
-    Row(
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            DateStepButton(
-                icon = HealthIcons.ChevronLeft,
-                contentDescription = "Previous day",
-                enabled = true,
-                onClick = onStepPreviousDay
-            )
-
-            Column(
-                modifier = Modifier.weight(1f, fill = false),
-                verticalArrangement = Arrangement.spacedBy(1.dp)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f)
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    Text(
-                        text = header.titleText,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = header.relativeLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (header.isViewingPastDate) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        modifier = Modifier.padding(bottom = 2.dp)
-                    )
-                }
                 Text(
-                    text = header.provenanceText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = header.titleText,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.alignByBaseline()
+                )
+                Text(
+                    text = header.relativeLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (header.isViewingPastDate) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                    modifier = Modifier.alignByBaseline()
                 )
             }
 
-            DateStepButton(
-                icon = HealthIcons.ChevronRight,
-                contentDescription = "Next day",
-                enabled = header.canStepForward,
-                onClick = onStepNextDay
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                DateStepButton(
+                    icon = HealthIcons.ChevronLeft,
+                    contentDescription = "Previous day",
+                    enabled = true,
+                    onClick = onStepPreviousDay
+                )
+                DateStepButton(
+                    icon = HealthIcons.ChevronRight,
+                    contentDescription = "Next day",
+                    enabled = header.canStepForward,
+                    onClick = onStepNextDay
+                )
+            }
         }
 
-        if (demoChip != null) {
-            DemoFeedHeaderPill(demoChip = demoChip)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = header.provenanceText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+
+            if (demoChip != null) {
+                DemoFeedHeaderPill(demoChip = demoChip)
+            }
         }
     }
 }
@@ -297,11 +312,11 @@ private fun DateStepButton(
     Surface(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(9.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
         modifier = Modifier
-            .size(34.dp)
+            .size(32.dp)
             .semantics {
                 role = Role.Button
                 this.contentDescription = contentDescription
@@ -329,13 +344,16 @@ private fun DemoFeedHeaderPill(demoChip: TodayDemoChipUiModel) {
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-        modifier = Modifier.semantics(mergeDescendants = true) {
-            role = Role.Button
-            contentDescription = "Demo data scenario: ${demoChip.activeFeedLabel}. Double-tap to switch sample feeds."
-        }
+        modifier = Modifier
+            .height(26.dp)
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                contentDescription =
+                    "Demo data scenario: ${demoChip.activeFeedLabel}. Double-tap to switch sample feeds."
+            }
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -349,6 +367,7 @@ private fun DemoFeedHeaderPill(demoChip: TodayDemoChipUiModel) {
                 text = "Demo: ${demoChip.activeFeedLabel}",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -582,9 +601,14 @@ private fun buildPreviewReadyUiState(syncError: String? = null): TodayUiState = 
                 primaryDeltaText = "TRIMP 1.14x",
                 spokenSummary = "Day Load pillar: 78 out of 100, Steady."
             ),
-            briefingHeadline = "Primed for threshold work — overnight HRV sits +4 ms above your 7-day baseline.",
+            briefingHeadline = "Primed for high-output training",
             confidenceNote = null,
-            contributors = listOf("HRV +4 ms", "RHR -2 bpm", "Sleep 95% eff")
+            contributors = listOf(
+                HeroContributorChipUiModel("Overnight HRV", "+4 ms"),
+                HeroContributorChipUiModel("Resting HR", "-2 bpm"),
+                HeroContributorChipUiModel("Sleep Score", "86 / 100"),
+                HeroContributorChipUiModel("Sleep Need", "+3m")
+            )
         ),
         vendorSignals = VendorSignalsSectionUiModel(
             sectionTitle = "Device Signals",

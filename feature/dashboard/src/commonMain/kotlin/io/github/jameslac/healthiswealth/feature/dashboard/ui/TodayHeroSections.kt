@@ -6,10 +6,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,6 +40,7 @@ import io.github.jameslac.healthiswealth.core.designsystem.component.RadialPilla
 import io.github.jameslac.healthiswealth.core.designsystem.foundation.colors
 import io.github.jameslac.healthiswealth.core.designsystem.theme.HealthTheme
 import io.github.jameslac.healthiswealth.core.designsystem.theme.TodayLayoutPreset
+import io.github.jameslac.healthiswealth.feature.dashboard.HeroContributorChipUiModel
 import io.github.jameslac.healthiswealth.feature.dashboard.HeroSynthesisUiModel
 import io.github.jameslac.healthiswealth.feature.dashboard.PillarGaugeUiModel
 
@@ -131,7 +131,10 @@ private fun EditorialHeroSection(
                     .clip(CircleShape)
                     .background(recoveryAccent)
             )
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Text(
                     text = hero.briefingHeadline,
                     style = MaterialTheme.typography.bodyMedium,
@@ -144,7 +147,7 @@ private fun EditorialHeroSection(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                ContributorChipsRow(contributors = hero.contributors)
+                ContributorChipsGrid(contributors = hero.contributors)
             }
         }
     }
@@ -176,7 +179,7 @@ private fun EditorialHorizontalPillarMeter(pillar: PillarGaugeUiModel, accentCol
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = pillar.label.uppercase(),
@@ -184,21 +187,24 @@ private fun EditorialHorizontalPillarMeter(pillar: PillarGaugeUiModel, accentCol
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.8.sp
                 ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.alignByBaseline()
             )
             Row(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier.alignByBaseline()
             ) {
                 Text(
                     text = scoreDisplay,
                     style = HealthTheme.numericTypography.compactMetric.copy(fontSize = 18.sp),
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.alignByBaseline()
                 )
                 Text(
                     text = "· ${pillar.statusWord}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = accentColor
+                    color = accentColor,
+                    modifier = Modifier.alignByBaseline()
                 )
             }
         }
@@ -229,7 +235,7 @@ private fun ChronoHeroSection(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
     ) {
@@ -241,7 +247,7 @@ private fun ChronoHeroSection(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 RadialPillarGauge(
@@ -253,7 +259,8 @@ private fun ChronoHeroSection(
                     diameter = 92.dp,
                     strokeWidth = 7.5.dp,
                     accessibilitySummary = hero.recovery.spokenSummary,
-                    onClick = { onMetricClick(hero.recovery.metricId) }
+                    onClick = { onMetricClick(hero.recovery.metricId) },
+                    modifier = Modifier.weight(1f)
                 )
                 RadialPillarGauge(
                     label = hero.sleep.label,
@@ -264,7 +271,8 @@ private fun ChronoHeroSection(
                     diameter = 92.dp,
                     strokeWidth = 7.5.dp,
                     accessibilitySummary = hero.sleep.spokenSummary,
-                    onClick = { onMetricClick(hero.sleep.metricId) }
+                    onClick = { onMetricClick(hero.sleep.metricId) },
+                    modifier = Modifier.weight(1f)
                 )
                 RadialPillarGauge(
                     label = hero.load.label,
@@ -275,7 +283,8 @@ private fun ChronoHeroSection(
                     diameter = 92.dp,
                     strokeWidth = 7.5.dp,
                     accessibilitySummary = hero.load.spokenSummary,
-                    onClick = { onMetricClick(hero.load.metricId) }
+                    onClick = { onMetricClick(hero.load.metricId) },
+                    modifier = Modifier.weight(1f)
                 )
             }
 
@@ -284,10 +293,11 @@ private fun ChronoHeroSection(
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
             )
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = hero.briefingHeadline,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 if (hero.confidenceNote != null) {
@@ -297,7 +307,7 @@ private fun ChronoHeroSection(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                ContributorChipsRow(contributors = hero.contributors)
+                ContributorChipsGrid(contributors = hero.contributors)
             }
         }
     }
@@ -314,26 +324,34 @@ private fun BentoHeroSection(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             BentoPillarTile(
                 pillar = hero.recovery,
                 accentColor = hero.recovery.status.colors().accent,
                 onClick = { onMetricClick(hero.recovery.metricId) },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             )
             BentoPillarTile(
                 pillar = hero.sleep,
                 accentColor = HealthTheme.colors.sleep.accent,
                 onClick = { onMetricClick(hero.sleep.metricId) },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             )
             BentoPillarTile(
                 pillar = hero.load,
                 accentColor = HealthTheme.colors.load.accent,
                 onClick = { onMetricClick(hero.load.metricId) },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             )
         }
 
@@ -343,15 +361,16 @@ private fun BentoHeroSection(
             color = MaterialTheme.colorScheme.surfaceContainerLow
         ) {
             Column(
-                modifier = Modifier.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
                     text = hero.briefingHeadline,
                     style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                ContributorChipsRow(contributors = hero.contributors)
+                ContributorChipsGrid(contributors = hero.contributors)
             }
         }
     }
@@ -382,8 +401,10 @@ private fun BentoPillarTile(
         color = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier
+                .fillMaxHeight()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -399,7 +420,8 @@ private fun BentoPillarTile(
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
                 Icon(
                     imageVector = pillar.status.icon,
@@ -409,11 +431,15 @@ private fun BentoPillarTile(
                 )
             }
 
+            Spacer(modifier = Modifier.height(6.dp))
+
             Text(
                 text = pillar.score?.toString() ?: "—",
                 style = HealthTheme.numericTypography.cardMetric,
                 color = MaterialTheme.colorScheme.onSurface
             )
+
+            Spacer(modifier = Modifier.height(6.dp))
 
             Box(
                 modifier = Modifier
@@ -431,6 +457,8 @@ private fun BentoPillarTile(
                 )
             }
 
+            Spacer(modifier = Modifier.height(6.dp))
+
             Text(
                 text = pillar.primaryDeltaText,
                 style = HealthTheme.numericTypography.chartAxis,
@@ -442,26 +470,70 @@ private fun BentoPillarTile(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ContributorChipsRow(contributors: List<String>) {
+private fun ContributorChipsGrid(contributors: List<HeroContributorChipUiModel>) {
     if (contributors.isEmpty()) return
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    Column(
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        for (chip in contributors) {
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer
+        for (pair in contributors.chunked(2)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = chip,
-                    style = HealthTheme.numericTypography.chartAxis,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                ContributorChipCell(
+                    chip = pair[0],
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
                 )
+                if (pair.size > 1) {
+                    ContributorChipCell(
+                        chip = pair[1],
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                } else {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun ContributorChipCell(chip: HeroContributorChipUiModel, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = chip.label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = chip.value,
+                style = HealthTheme.numericTypography.chartAxis.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
         }
     }
 }

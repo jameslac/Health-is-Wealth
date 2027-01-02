@@ -40,269 +40,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.jameslac.healthiswealth.core.designsystem.component.BaselineRangeTrack
-import io.github.jameslac.healthiswealth.core.designsystem.component.CompactSparkline
 import io.github.jameslac.healthiswealth.core.designsystem.component.ProportionalSegment
 import io.github.jameslac.healthiswealth.core.designsystem.component.ProportionalStageBar
 import io.github.jameslac.healthiswealth.core.designsystem.component.TrailingSparkBars
-import io.github.jameslac.healthiswealth.core.designsystem.component.ZeroCenteredDeltaBar
 import io.github.jameslac.healthiswealth.core.designsystem.foundation.HealthIcons
 import io.github.jameslac.healthiswealth.core.designsystem.foundation.colors
 import io.github.jameslac.healthiswealth.core.designsystem.theme.HealthTheme
 import io.github.jameslac.healthiswealth.core.designsystem.theme.TodayLayoutPreset
 import io.github.jameslac.healthiswealth.feature.dashboard.SecondaryVitalChipUiModel
-import io.github.jameslac.healthiswealth.feature.dashboard.VendorSignalItemUiModel
-import io.github.jameslac.healthiswealth.feature.dashboard.VendorSignalVisualUiModel
-import io.github.jameslac.healthiswealth.feature.dashboard.VendorSignalsSectionUiModel
 import io.github.jameslac.healthiswealth.feature.dashboard.VitalMicroVisualUiModel
 import io.github.jameslac.healthiswealth.feature.dashboard.VitalTileUiModel
 import io.github.jameslac.healthiswealth.feature.dashboard.WorkoutRowUiModel
-
-@Composable
-internal fun VendorSignalsSection(
-    section: VendorSignalsSectionUiModel,
-    layoutPreset: TodayLayoutPreset,
-    onMetricClick: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val border = when (layoutPreset) {
-        TodayLayoutPreset.Chrono -> BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-        )
-        TodayLayoutPreset.Editorial,
-        TodayLayoutPreset.Bento -> null
-    }
-
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = border
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min)
-        ) {
-            if (layoutPreset == TodayLayoutPreset.Editorial) {
-                Box(
-                    modifier = Modifier
-                        .width(3.dp)
-                        .fillMaxHeight()
-                        .background(MaterialTheme.colorScheme.primary)
-                )
-            }
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "${section.sectionTitle.uppercase()} · ${section.sourceAttribution.uppercase()}",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp,
-                            letterSpacing = 0.8.sp
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f)
-                            .semantics { heading() }
-                    )
-                    Text(
-                        text = "Tier 2 Native",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                for (chunk in section.items.chunked(2)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        VendorSignalTile(
-                            item = chunk[0],
-                            onClick = { onMetricClick(chunk[0].metricId) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (chunk.size > 1) {
-                            VendorSignalTile(
-                                item = chunk[1],
-                                onClick = { onMetricClick(chunk[1].metricId) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        } else if (section.items.size > 1) {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun VendorSignalTile(item: VendorSignalItemUiModel, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val accent = item.category.colors().accent
-    val statusAccent = item.status.colors().accent
-
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 2.dp)
-            .semantics(mergeDescendants = true) {
-                role = Role.Button
-                contentDescription = item.spokenSummary
-            },
-        verticalArrangement = Arrangement.spacedBy(5.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom
-        ) {
-            Text(
-                text = item.title,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-                verticalAlignment = Alignment.Bottom
-            ) {
-                Text(
-                    text = item.formattedValue,
-                    style = HealthTheme.numericTypography.compactMetric.copy(fontSize = 18.sp),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                if (!item.unitLabel.isNullOrBlank()) {
-                    Text(
-                        text = item.unitLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 2.dp)
-                    )
-                }
-            }
-        }
-
-        when (val vis = item.visual) {
-            is VendorSignalVisualUiModel.IntradaySparkline -> {
-                CompactSparkline(
-                    points = vis.points,
-                    accentColor = accent,
-                    minScale = vis.minScale,
-                    maxScale = vis.maxScale
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = vis.startFootnote,
-                        style = HealthTheme.numericTypography.chartAxis,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (vis.endFootnote.isNotBlank()) {
-                        Text(
-                            text = vis.endFootnote,
-                            style = HealthTheme.numericTypography.chartAxis,
-                            color = accent
-                        )
-                    }
-                }
-            }
-            is VendorSignalVisualUiModel.ZeroCenteredBar -> {
-                ZeroCenteredDeltaBar(
-                    value = vis.value,
-                    maxAbs = vis.maxAbs,
-                    accentColor = statusAccent
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = vis.minLabel,
-                        style = HealthTheme.numericTypography.chartAxis,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = "0",
-                        style = HealthTheme.numericTypography.chartAxis,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = vis.maxLabel,
-                        style = HealthTheme.numericTypography.chartAxis,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            is VendorSignalVisualUiModel.TargetBracketBar -> {
-                BaselineRangeTrack(
-                    markerFraction = vis.progressFraction,
-                    bandStartFraction = vis.targetStartFraction,
-                    bandEndFraction = vis.targetEndFraction,
-                    accentColor = accent
-                )
-                Text(
-                    text = vis.footnote,
-                    style = HealthTheme.numericTypography.chartAxis,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            is VendorSignalVisualUiModel.BoundedBar -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(vis.progressFraction)
-                            .fillMaxHeight()
-                            .clip(CircleShape)
-                            .background(statusAccent)
-                    )
-                }
-                if (!vis.footnote.isNullOrBlank()) {
-                    Text(
-                        text = vis.footnote,
-                        style = HealthTheme.numericTypography.chartAxis,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            is VendorSignalVisualUiModel.ScalarOnly -> {
-                if (!vis.footnote.isNullOrBlank()) {
-                    Text(
-                        text = vis.footnote,
-                        style = HealthTheme.numericTypography.chartAxis,
-                        color = statusAccent
-                    )
-                }
-            }
-        }
-    }
-}
 
 @Composable
 internal fun CoreVitalsGridSection(
@@ -321,21 +69,27 @@ internal fun CoreVitalsGridSection(
 
         for (pair in vitals.chunked(2)) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 VitalMetricTile(
                     tile = pair[0],
                     layoutPreset = layoutPreset,
                     onClick = { onMetricClick(pair[0].metricId) },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
                 )
                 if (pair.size > 1) {
                     VitalMetricTile(
                         tile = pair[1],
                         layoutPreset = layoutPreset,
                         onClick = { onMetricClick(pair[1].metricId) },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
                     )
                 } else {
                     Spacer(modifier = Modifier.weight(1f))
@@ -390,7 +144,7 @@ private fun VitalMetricTile(
                 VitalMetricTileBody(
                     tile = tile,
                     layoutPreset = layoutPreset,
-                    modifier = Modifier.padding(12.dp)
+                    modifier = Modifier.padding(14.dp)
                 )
             }
         }
@@ -404,7 +158,7 @@ private fun VitalMetricTile(
                 VitalMetricTileBody(
                     tile = tile,
                     layoutPreset = layoutPreset,
-                    modifier = Modifier.padding(12.dp)
+                    modifier = Modifier.padding(14.dp)
                 )
             }
         }
@@ -419,13 +173,18 @@ private fun VitalMetricTileBody(
 ) {
     val statusAccent = tile.status.colors().accent
     val categoryAccent = tile.category.colors().accent
+    val microSlotHeight = if (layoutPreset == TodayLayoutPreset.Editorial) 26.dp else 12.dp
 
     Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        modifier = modifier
+            .fillMaxWidth()
+            .fillMaxHeight(),
+        verticalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -441,11 +200,13 @@ private fun VitalMetricTileBody(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
+            Spacer(modifier = Modifier.width(4.dp))
             if (tile.trailingHeaderText != null) {
                 Text(
                     text = tile.trailingHeaderText,
                     style = HealthTheme.numericTypography.chartAxis,
-                    color = categoryAccent
+                    color = categoryAccent,
+                    maxLines = 1
                 )
             } else {
                 Icon(
@@ -457,31 +218,44 @@ private fun VitalMetricTileBody(
             }
         }
 
+        Spacer(modifier = Modifier.height(6.dp))
+
         Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.Bottom
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
                 text = tile.value,
-                style = HealthTheme.numericTypography.cardMetric.copy(fontSize = 24.sp, lineHeight = 28.sp),
-                color = MaterialTheme.colorScheme.onSurface
+                style = HealthTheme.numericTypography.cardMetric.copy(fontSize = 24.sp, lineHeight = 26.sp),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.alignByBaseline()
             )
             if (!tile.unit.isNullOrBlank()) {
                 Text(
                     text = tile.unit,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 3.dp)
+                    modifier = Modifier.alignByBaseline()
                 )
             }
         }
 
-        VitalInlineMicroVisual(
-            microVisual = tile.microVisual,
-            layoutPreset = layoutPreset,
-            statusAccent = statusAccent,
-            categoryAccent = categoryAccent
-        )
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(microSlotHeight),
+            contentAlignment = Alignment.Center
+        ) {
+            VitalInlineMicroVisual(
+                microVisual = tile.microVisual,
+                layoutPreset = layoutPreset,
+                statusAccent = statusAccent,
+                categoryAccent = categoryAccent
+            )
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
 
         Text(
             text = tile.deltaOrSubtext,

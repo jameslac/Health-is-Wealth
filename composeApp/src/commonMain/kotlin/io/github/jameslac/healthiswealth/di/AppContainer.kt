@@ -25,7 +25,7 @@ data class ThemeUserSettings(
     val themeMode: AppThemeMode = AppThemeMode.System,
     val surfacePreset: SurfacePalettePreset = SurfacePalettePreset.Slate,
     val healthPalettePreset: HealthPalettePreset = HealthPalettePreset.Spectrum,
-    val todayLayoutPreset: TodayLayoutPreset = TodayLayoutPreset.Editorial
+    val todayLayoutPreset: TodayLayoutPreset = TodayLayoutPreset.Chrono
 )
 
 /**

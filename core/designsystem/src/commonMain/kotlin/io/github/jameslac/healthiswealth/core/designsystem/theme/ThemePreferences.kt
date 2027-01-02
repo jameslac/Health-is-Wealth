@@ -70,15 +70,15 @@ enum class HealthPalettePreset(val displayName: String, val helpText: String) {
  * drill-downs, `Trends`, `More`, and `Settings` share a unified grouped-inset & segmented-pill aesthetic.
  */
 enum class TodayLayoutPreset(val displayName: String, val helpText: String) {
-    Editorial(
-        displayName = "Editorial",
-        helpText = "Unboxed focal Recovery arc paired with horizontal Sleep & Load meters, " +
-            "7-day trailing mini-sparkbars, and clean hairline rules."
-    ),
     Chrono(
         displayName = "Chrono",
         helpText = "Precision triple open radial dials, horizontal 7-day baseline range pins, " +
             "and recessed hairline instrument panels."
+    ),
+    Editorial(
+        displayName = "Editorial",
+        helpText = "Unboxed focal Recovery arc paired with horizontal Sleep & Load meters, " +
+            "7-day trailing mini-sparkbars, and clean hairline rules."
     ),
     Bento(
         displayName = "Bento",
@@ -94,6 +94,6 @@ enum class TodayLayoutPreset(val displayName: String, val helpText: String) {
 data class HealthThemeConfig(
     val surfacePreset: SurfacePalettePreset = SurfacePalettePreset.Slate,
     val healthPalettePreset: HealthPalettePreset = HealthPalettePreset.Spectrum,
-    val todayLayoutPreset: TodayLayoutPreset = TodayLayoutPreset.Editorial,
+    val todayLayoutPreset: TodayLayoutPreset = TodayLayoutPreset.Chrono,
     val isDark: Boolean = false
 )

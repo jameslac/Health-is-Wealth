@@ -5,6 +5,7 @@ import io.github.jameslac.healthiswealth.core.domain.model.profile.AthleteProfil
 import io.github.jameslac.healthiswealth.core.domain.model.profile.QuickStatMetricIds
 import io.github.jameslac.healthiswealth.core.domain.model.signals.PillarBand
 import io.github.jameslac.healthiswealth.core.domain.model.signals.PillarConfidence
+import io.github.jameslac.healthiswealth.core.domain.model.signals.PillarContributor
 import io.github.jameslac.healthiswealth.core.domain.model.signals.SynthesizedPillar
 import io.github.jameslac.healthiswealth.core.domain.model.signals.SynthesizedSummary
 import io.github.jameslac.healthiswealth.core.domain.repository.ConnectedSourceSummary
@@ -173,10 +174,13 @@ object TodaySnapshotMapper {
         )
 
         val contributorChips = buildList {
-            synthesized.recovery.contributors.forEach { add("${it.label} ${it.formattedDelta}") }
-            synthesized.sleep.contributors.forEach { add("${it.label} ${it.formattedDelta}") }
-            synthesized.load.contributors.forEach { add("${it.label} ${it.formattedDelta}") }
-        }.distinct().take(MAX_CONTRIBUTOR_CHIPS)
+            addAll(synthesized.recovery.contributors)
+            addAll(synthesized.sleep.contributors)
+            addAll(synthesized.load.contributors)
+        }
+            .distinctBy { it.key }
+            .take(MAX_CONTRIBUTOR_CHIPS)
+            .map(::mapHeroContributor)
 
         val baselineDays = synthesized.rollingContext.baselineDaysAvailable
         val confidenceNote = when (synthesized.recovery.confidence) {
@@ -205,8 +209,8 @@ object TodaySnapshotMapper {
     ): PillarGaugeUiModel {
         val status = DashboardFormatting.mapPillarBandToStatus(pillar.band)
         val statusWord = DashboardFormatting.mapPillarBandLabel(pillar.band)
-        val topContributor = pillar.contributors.firstOrNull()
-        val deltaText = topContributor?.let { "${it.label} ${it.formattedDelta}" } ?: statusWord
+        val topContributor = pillar.contributors.firstOrNull()?.let(::mapHeroContributor)
+        val deltaText = topContributor?.let { "${it.label} ${it.value}" } ?: statusWord
         val scorePart = pillar.score?.let { "$it out of 100" } ?: "Insufficient data"
 
         return PillarGaugeUiModel(
@@ -219,5 +223,28 @@ object TodaySnapshotMapper {
             primaryDeltaText = deltaText,
             spokenSummary = "$label pillar: $scorePart, $statusWord. ${pillar.headline}"
         )
+    }
+
+    private val CONTRIBUTOR_SHORT_LABELS = mapOf(
+        "overnight_hrv" to "Overnight HRV",
+        "resting_hr" to "Resting HR",
+        "sleep_pillar" to "Sleep Score",
+        "sleep_duration" to "Sleep Need",
+        "sleep_efficiency" to "Efficiency",
+        "restorative_stages" to "Deep + REM",
+        "workout_impulse" to "Workouts",
+        "daily_movement" to "Movement"
+    )
+
+    private fun mapHeroContributor(contributor: PillarContributor): HeroContributorChipUiModel {
+        val cleanLabel = CONTRIBUTOR_SHORT_LABELS[contributor.key]
+            ?: contributor.label.removeSuffix(" vs. Baseline")
+        val cleanValue = contributor.formattedDelta
+            .substringBefore(" (")
+            .substringBefore(" vs ")
+            .removeSuffix(" vs need")
+            .replace(" session(s)", "")
+            .trim()
+        return HeroContributorChipUiModel(label = cleanLabel, value = cleanValue)
     }
 }

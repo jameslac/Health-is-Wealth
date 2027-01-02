@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +37,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -90,10 +94,10 @@ fun RadialPillarGauge(
         Modifier
     }
 
-    Column(
+    Box(
         modifier = modifier
             .then(clickModifier)
-            .padding(horizontal = 4.dp, vertical = 2.dp)
+            .padding(horizontal = 2.dp, vertical = 2.dp)
             .semantics(mergeDescendants = true) {
                 if (onClick != null) {
                     role = Role.Button
@@ -101,83 +105,105 @@ fun RadialPillarGauge(
                 contentDescription = spokenContent
                 stateDescription = spokenState
             },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        contentAlignment = Alignment.TopCenter
     ) {
         Box(
-            modifier = Modifier.size(width = diameter, height = diameter - 8.dp),
-            contentAlignment = Alignment.Center
+            modifier = Modifier
+                .width(diameter)
+                .height(diameter + 4.dp)
         ) {
-            Canvas(modifier = Modifier.size(diameter)) {
-                val strokePx = strokeWidth.toPx()
-                val arcDiameter = size.minDimension - strokePx
-                val topLeft = Offset(strokePx / 2f, strokePx / 2f)
-                val arcSize = Size(arcDiameter, arcDiameter)
+            Box(
+                modifier = Modifier
+                    .size(diameter)
+                    .align(Alignment.TopCenter),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    val strokePx = strokeWidth.toPx()
+                    val arcRadius = (size.minDimension - strokePx) / 2f
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val topLeft = Offset(center.x - arcRadius, center.y - arcRadius)
+                    val arcSize = Size(arcRadius * 2f, arcRadius * 2f)
 
-                drawArc(
-                    color = trackColor,
-                    startAngle = GAUGE_START_ANGLE,
-                    sweepAngle = GAUGE_MAX_SWEEP,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
-                )
-                if (score != null && clampedProgress > 0f) {
                     drawArc(
-                        color = accentColor,
+                        color = trackColor,
                         startAngle = GAUGE_START_ANGLE,
-                        sweepAngle = GAUGE_MAX_SWEEP * clampedProgress,
+                        sweepAngle = GAUGE_MAX_SWEEP,
                         useCenter = false,
                         topLeft = topLeft,
                         size = arcSize,
                         style = Stroke(width = strokePx, cap = StrokeCap.Round)
                     )
+                    if (score != null && clampedProgress > 0f) {
+                        drawArc(
+                            color = accentColor,
+                            startAngle = GAUGE_START_ANGLE,
+                            sweepAngle = GAUGE_MAX_SWEEP * clampedProgress,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                        )
+                    }
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(1.dp),
+                    modifier = Modifier.offset(y = (-2).dp)
+                ) {
+                    val numericStyle = if (diameter >= 104.dp) {
+                        HealthTheme.numericTypography.heroMetric.copy(
+                            fontSize = 30.sp,
+                            lineHeight = 32.sp
+                        )
+                    } else {
+                        HealthTheme.numericTypography.cardMetric.copy(
+                            fontSize = 23.sp,
+                            lineHeight = 25.sp
+                        )
+                    }
+                    Text(
+                        text = scoreDisplay,
+                        style = numericStyle,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = label.uppercase(),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 9.sp,
+                            lineHeight = 11.sp,
+                            letterSpacing = 0.6.sp
+                        ),
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(top = 6.dp)
+            Row(
+                modifier = Modifier.align(Alignment.BottomCenter),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                val numericStyle = if (diameter >= 104.dp) {
-                    HealthTheme.numericTypography.heroMetric.copy(fontSize = 32.sp, lineHeight = 36.sp)
-                } else {
-                    HealthTheme.numericTypography.cardMetric.copy(fontSize = 24.sp, lineHeight = 28.sp)
-                }
-                Text(
-                    text = scoreDisplay,
-                    style = numericStyle,
-                    color = MaterialTheme.colorScheme.onSurface
+                Icon(
+                    imageVector = status.icon,
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier.size(12.dp)
                 )
                 Text(
-                    text = label.uppercase(),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 10.sp,
-                        letterSpacing = 0.8.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = statusText,
+                    style = MaterialTheme.typography.labelSmall.copy(lineHeight = 14.sp),
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    color = accentColor
                 )
             }
-        }
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = status.icon,
-                contentDescription = null,
-                tint = accentColor,
-                modifier = Modifier.size(12.dp)
-            )
-            Text(
-                text = statusText,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = accentColor
-            )
         }
     }
 }
@@ -229,9 +255,11 @@ fun BaselineRangeTrack(
         }
 
         val pinRadius = 5.dp.toPx()
-        val pinX = (size.width * markerFraction.coerceIn(0.04f, 0.96f))
+        val haloRadius = pinRadius + 1.5.dp.toPx()
+        val maxPinX = (size.width - haloRadius).coerceAtLeast(haloRadius)
+        val pinX = haloRadius + (maxPinX - haloRadius) * markerFraction.coerceIn(0f, 1f)
         val pinCenter = Offset(pinX, size.height / 2f)
-        drawCircle(color = pinBorderColor, radius = pinRadius + 1.5.dp.toPx(), center = pinCenter)
+        drawCircle(color = pinBorderColor, radius = haloRadius, center = pinCenter)
         drawCircle(color = accentColor, radius = pinRadius, center = pinCenter)
     }
 }
@@ -347,14 +375,17 @@ fun CompactSparkline(
             .then(semModifier)
     ) {
         if (points.size < 2) return@Canvas
-        val padPx = 4.dp.toPx()
-        val usableHeight = (size.height - padPx * 2f).coerceAtLeast(1f)
+        val endDotRadiusPx = 3.dp.toPx()
+        val padX = endDotRadiusPx + 1.dp.toPx()
+        val padY = 4.dp.toPx()
+        val usableWidth = (size.width - padX * 2f).coerceAtLeast(1f)
+        val usableHeight = (size.height - padY * 2f).coerceAtLeast(1f)
         val range = (maxScale - minScale).takeIf { it > 0f } ?: 1f
 
         val offsets = points.mapIndexed { index, value ->
-            val x = (index.toFloat() / points.lastIndex.toFloat()) * size.width
+            val x = padX + (index.toFloat() / points.lastIndex.toFloat()) * usableWidth
             val norm = ((value - minScale) / range).coerceIn(0f, 1f)
-            val y = size.height - padPx - (norm * usableHeight)
+            val y = size.height - padY - (norm * usableHeight)
             Offset(x, y)
         }
 
@@ -377,7 +408,7 @@ fun CompactSparkline(
             color = accentColor,
             style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
-        drawCircle(color = accentColor, radius = 3.dp.toPx(), center = offsets.last())
+        drawCircle(color = accentColor, radius = endDotRadiusPx, center = offsets.last())
     }
 }
 

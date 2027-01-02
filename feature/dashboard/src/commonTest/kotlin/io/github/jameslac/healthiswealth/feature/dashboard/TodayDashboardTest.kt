@@ -39,6 +39,12 @@ class TodayDashboardTest {
         assertIs<VendorSignalVisualUiModel.IntradaySparkline>(garminVendor.items[0].visual)
         assertIs<VendorSignalVisualUiModel.BoundedBar>(garminVendor.items[1].visual)
         assertTrue(garminReady.secondaryVitals.any { it.label == "Skin Temp" })
+        assertTrue(garminReady.hero.contributors.isNotEmpty())
+        assertTrue(
+            garminReady.hero.contributors.none {
+                it.label.contains("vs. Baseline") || it.value.contains("vs need")
+            }
+        )
         assertNull(garminState.header?.overlapSummary)
 
         // 2. Polar: Nightly Recharge + zero-centered ANS Charge bar; Skin Temp automatically omitted

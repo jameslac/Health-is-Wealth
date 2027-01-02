@@ -250,20 +250,20 @@ class AppNavigationTest {
         )
 
         assertEquals(
-            TodayLayoutPreset.Editorial,
+            TodayLayoutPreset.Chrono,
             container.themeSettingsRepository.settings.value.todayLayoutPreset
         )
 
         container.themeSettingsRepository.setThemeMode(AppThemeMode.Dark)
         container.themeSettingsRepository.setSurfacePreset(SurfacePalettePreset.Midnight)
         container.themeSettingsRepository.setHealthPalettePreset(HealthPalettePreset.Horizon)
-        container.themeSettingsRepository.setTodayLayoutPreset(TodayLayoutPreset.Chrono)
+        container.themeSettingsRepository.setTodayLayoutPreset(TodayLayoutPreset.Editorial)
 
         val updatedTheme = container.themeSettingsRepository.settings.value
         assertEquals(AppThemeMode.Dark, updatedTheme.themeMode)
         assertEquals(SurfacePalettePreset.Midnight, updatedTheme.surfacePreset)
         assertEquals(HealthPalettePreset.Horizon, updatedTheme.healthPalettePreset)
-        assertEquals(TodayLayoutPreset.Chrono, updatedTheme.todayLayoutPreset)
+        assertEquals(TodayLayoutPreset.Editorial, updatedTheme.todayLayoutPreset)
 
         assertEquals(
             DataEntryMode.DemoData,

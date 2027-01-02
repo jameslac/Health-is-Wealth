@@ -51,13 +51,16 @@ data class PillarGaugeUiModel(
 )
 
 @Immutable
+data class HeroContributorChipUiModel(val label: String, val value: String)
+
+@Immutable
 data class HeroSynthesisUiModel(
     val recovery: PillarGaugeUiModel,
     val sleep: PillarGaugeUiModel,
     val load: PillarGaugeUiModel,
     val briefingHeadline: String,
     val confidenceNote: String?,
-    val contributors: List<String>
+    val contributors: List<HeroContributorChipUiModel>
 )
 
 @Immutable

@@ -135,7 +135,7 @@ class DesignSystemTokensTest {
             assertTrue(layout.helpText.isNotBlank())
         }
         assertEquals(
-            TodayLayoutPreset.Editorial,
+            TodayLayoutPreset.Chrono,
             HealthThemeConfig().todayLayoutPreset
         )
         assertTrue(SurfacePalettePreset.Midnight.helpText.contains("OLED"))

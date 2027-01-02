@@ -7,9 +7,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -33,6 +37,8 @@ import io.github.jameslac.healthiswealth.core.designsystem.component.HealthWindo
 import io.github.jameslac.healthiswealth.core.designsystem.foundation.HealthIcons
 import io.github.jameslac.healthiswealth.core.designsystem.foundation.colors
 import io.github.jameslac.healthiswealth.core.designsystem.theme.HealthTheme
+
+private val TOP_BAR_PILL_HEIGHT = 30.dp
 
 /**
  * Persistent top utility bar anchored permanently to **Today's** latest quick-stat values across
@@ -69,7 +75,7 @@ fun PersistentQuickStatsTopBar(
                             horizontal = widthClass.horizontalMargin,
                             vertical = 8.dp
                         ),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
@@ -90,6 +96,7 @@ fun PersistentQuickStatsTopBar(
                                 onClick = { onQuickStatClick(item.metricId) }
                             )
                         }
+                        Spacer(modifier = Modifier.width(2.dp))
                     }
 
                     SettingsHeaderButton(onClick = onOpenSettings)
@@ -116,6 +123,11 @@ private fun TodayAnchorChip(isViewingPastDate: Boolean, onJumpToToday: (() -> Un
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
+    val borderColor = if (isViewingPastDate) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+    } else {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+    }
     val spoken = if (isViewingPastDate) {
         "Today's live quick stats — top bar always shows Today's values while browsing past days. " +
             "Double-tap to jump back to Today."
@@ -128,10 +140,13 @@ private fun TodayAnchorChip(isViewingPastDate: Boolean, onJumpToToday: (() -> Un
             onClick = onJumpToToday,
             shape = CircleShape,
             color = containerColor,
-            modifier = Modifier.semantics(mergeDescendants = true) {
-                role = Role.Button
-                contentDescription = spoken
-            }
+            border = BorderStroke(1.dp, borderColor),
+            modifier = Modifier
+                .height(TOP_BAR_PILL_HEIGHT)
+                .semantics(mergeDescendants = true) {
+                    role = Role.Button
+                    contentDescription = spoken
+                }
         ) {
             TodayAnchorChipBody(
                 isViewingPastDate = isViewingPastDate,
@@ -142,9 +157,12 @@ private fun TodayAnchorChip(isViewingPastDate: Boolean, onJumpToToday: (() -> Un
         Surface(
             shape = CircleShape,
             color = containerColor,
-            modifier = Modifier.semantics(mergeDescendants = true) {
-                contentDescription = spoken
-            }
+            border = BorderStroke(1.dp, borderColor),
+            modifier = Modifier
+                .height(TOP_BAR_PILL_HEIGHT)
+                .semantics(mergeDescendants = true) {
+                    contentDescription = spoken
+                }
         ) {
             TodayAnchorChipBody(
                 isViewingPastDate = isViewingPastDate,
@@ -157,7 +175,9 @@ private fun TodayAnchorChip(isViewingPastDate: Boolean, onJumpToToday: (() -> Un
 @Composable
 private fun TodayAnchorChipBody(isViewingPastDate: Boolean, contentColor: androidx.compose.ui.graphics.Color) {
     Row(
-        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+        modifier = Modifier
+            .fillMaxHeight()
+            .padding(horizontal = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -166,6 +186,7 @@ private fun TodayAnchorChipBody(isViewingPastDate: Boolean, contentColor: androi
             style = MaterialTheme.typography.labelSmall.copy(
                 fontWeight = FontWeight.Bold,
                 fontSize = 10.sp,
+                lineHeight = 12.sp,
                 letterSpacing = 0.8.sp
             ),
             color = contentColor
@@ -192,13 +213,17 @@ private fun QuickStatPill(item: QuickStatBadgeItem, onClick: () -> Unit) {
         shape = RoundedCornerShape(999.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
-        modifier = Modifier.semantics(mergeDescendants = true) {
-            role = Role.Button
-            contentDescription = spokenLabel
-        }
+        modifier = Modifier
+            .height(TOP_BAR_PILL_HEIGHT)
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                contentDescription = spokenLabel
+            }
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+            modifier = Modifier
+                .fillMaxHeight()
+                .padding(horizontal = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -213,13 +238,14 @@ private fun QuickStatPill(item: QuickStatBadgeItem, onClick: () -> Unit) {
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontWeight = FontWeight.Bold,
                     fontSize = 10.sp,
+                    lineHeight = 12.sp,
                     letterSpacing = 0.6.sp
                 ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
                 text = item.value,
-                style = HealthTheme.numericTypography.deltaLabel,
+                style = HealthTheme.numericTypography.deltaLabel.copy(lineHeight = 14.sp),
                 color = MaterialTheme.colorScheme.onSurface
             )
         }
@@ -234,7 +260,7 @@ private fun SettingsHeaderButton(onClick: () -> Unit) {
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         modifier = Modifier
-            .size(36.dp)
+            .size(32.dp)
             .semantics {
                 role = Role.Button
                 contentDescription = "Settings"
@@ -245,7 +271,7 @@ private fun SettingsHeaderButton(onClick: () -> Unit) {
                 imageVector = HealthIcons.NavSettings,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(17.dp)
             )
         }
     }

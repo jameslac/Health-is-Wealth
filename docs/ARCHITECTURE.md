@@ -83,7 +83,7 @@ Health-is-Wealth/
 │   ├── fitbit/                   # Google Health / Fitbit Web API integration (Daily Readiness, Cardio Load, Sleep Score, Resilience)
 │   └── health-connect/           # androidMain: On-device Android Health Connect bridge (including sideloaded-APK rationale & BAL rules)
 ├── feature/
-│   ├── dashboard/                # [Initialized] Today overview across 3 selectable TodayLayoutPreset styles (Editorial default, Chrono, Bento), factor/capability-driven mappers, QuickStatsMapper & TodayViewModel (shared charts & full drill-downs in Step 5)
+│   ├── dashboard/                # [Initialized] Today overview across 3 selectable TodayLayoutPreset styles (Chrono default, Editorial, Bento), factor/capability-driven mappers, QuickStatsMapper & TodayViewModel (shared charts & full drill-downs in Step 5)
 │   ├── connections/              # [Planned] First-run onboarding, wearable connections, AthleteProfile, customizable primary tab bar & quick stats, encrypted local backup/restore, settings sub-menus
 │   ├── ai-coach/                 # [Planned] Google Health-inspired conversational insights, context preview & model-tier controls
 │   └── challenges/               # [Planned] Friend challenges, visual leaderboards, invite QR/links, progress share cards

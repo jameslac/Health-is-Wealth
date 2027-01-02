@@ -175,6 +175,7 @@ object QuickStatMetricIds {
     const val SPO2 = "spo2"
     const val RESPIRATION_RATE = "respiration_rate"
     const val SKIN_TEMP_DELTA = "skin_temp_delta"
+    const val VO2_MAX = "vo2_max"
 
     val DEFAULT_PINNED_ORDER: List<String> = listOf(
         DAILY_RECOVERY,

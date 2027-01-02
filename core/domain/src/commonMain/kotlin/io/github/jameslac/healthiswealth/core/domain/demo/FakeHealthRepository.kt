@@ -108,4 +108,9 @@ class FakeHealthRepository(
             timeZone = timeZone
         )
     }
+
+    companion object {
+        const val DEFAULT_HISTORY_DAYS: Int = SyntheticDemoDataGenerator.DEFAULT_HISTORY_DAYS
+        const val EXTENDED_HISTORY_DAYS: Int = SyntheticDemoDataGenerator.EXTENDED_HISTORY_DAYS
+    }
 }

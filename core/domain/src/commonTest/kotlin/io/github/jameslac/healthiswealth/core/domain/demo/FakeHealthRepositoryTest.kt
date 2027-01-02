@@ -126,4 +126,29 @@ class FakeHealthRepositoryTest {
         assertNull(farPast.primarySleep)
         assertTrue(farPast.workouts.isEmpty())
     }
+
+    @Test
+    fun `extended 90-day history preserves anchor physiology nap day and exact ultradian sleep stage sums`() = runTest {
+        val anchor = LocalDate(2027, 1, 1)
+        val repo30 = FakeHealthRepository(anchorDate = anchor, historyDays = FakeHealthRepository.DEFAULT_HISTORY_DAYS)
+        val repo90 = FakeHealthRepository(anchorDate = anchor, historyDays = FakeHealthRepository.EXTENDED_HISTORY_DAYS)
+
+        val range90 = repo90.getSnapshotsInRange(anchor.minus(89, DateTimeUnit.DAY), anchor)
+        assertEquals(90, range90.size)
+
+        // Anchor day, Dec 28 nap day, and Dec 24 overreach day keep identical raw biometrics across 30d and 90d
+        for (checkDate in listOf(anchor, LocalDate(2026, 12, 28), LocalDate(2026, 12, 24))) {
+            val s30 = repo30.getDailySnapshot(checkDate)
+            val s90 = repo90.getDailySnapshot(checkDate)
+            assertEquals(s30.hrv?.overnightRmssdMillis, s90.hrv?.overnightRmssdMillis)
+            assertEquals(s30.heartRate?.restingHrBpm, s90.heartRate?.restingHrBpm)
+            assertEquals(s30.primarySleep?.totalSleepSeconds, s90.primarySleep?.totalSleepSeconds)
+            assertEquals(s30.naps.size, s90.naps.size)
+        }
+
+        // Ultradian sleep intervals cover multiple cycles and sum strictly to stageBreakdown + inBedSeconds
+        val sleep = assertNotNull(repo90.getDailySnapshot(anchor).primarySleep)
+        assertTrue(sleep.stages.size >= 10)
+        assertEquals(sleep.inBedSeconds, sleep.stages.sumOf { it.durationSeconds })
+    }
 }

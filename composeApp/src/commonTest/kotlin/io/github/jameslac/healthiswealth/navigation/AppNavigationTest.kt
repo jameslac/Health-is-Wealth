@@ -8,20 +8,23 @@ import io.github.jameslac.healthiswealth.core.designsystem.theme.HealthPalettePr
 import io.github.jameslac.healthiswealth.core.designsystem.theme.SurfacePalettePreset
 import io.github.jameslac.healthiswealth.core.designsystem.theme.TodayLayoutPreset
 import io.github.jameslac.healthiswealth.core.domain.AppBuildInfo
+import io.github.jameslac.healthiswealth.core.domain.demo.FakeHealthRepository
 import io.github.jameslac.healthiswealth.core.domain.model.profile.QuickStatMetricIds
 import io.github.jameslac.healthiswealth.di.DataEntryMode
 import io.github.jameslac.healthiswealth.di.DefaultAppContainer
 import io.github.jameslac.healthiswealth.feature.dashboard.DashboardPreviewMode
+import io.github.jameslac.healthiswealth.feature.dashboard.drilldown.WorkoutDrillDownMapper
 import io.github.jameslac.healthiswealth.screens.DEFAULT_DEMO_QUICK_STATS
-import io.github.jameslac.healthiswealth.screens.LiveRepositoryDrillDownResolver
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
 import kotlinx.serialization.PolymorphicSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -84,6 +87,7 @@ class AppNavigationTest {
             add(SettingsUpdatesRoute)
             add(SettingsAboutRoute)
             add(MetricDetailRoute(metricId = "overnight_hrv"))
+            add(MetricDetailRoute(metricId = "sleep_duration", anchorDateIso = "2026-12-24"))
             add(WorkoutDetailRoute(workoutId = "workout_tempo_run"))
         }
 
@@ -278,7 +282,7 @@ class AppNavigationTest {
     }
 
     @Test
-    fun liveRepositoryDrillDownResolverResolvesCanonicalVendorAndWorkoutIds() = runTest {
+    fun defaultAppContainerExposesNinetyDayDemoHistoryAndResolvesCatalogAndWorkouts() = runTest {
         val container = DefaultAppContainer(
             buildInfo = AppBuildInfo(
                 appName = "Health is Wealth",
@@ -289,22 +293,25 @@ class AppNavigationTest {
             applicationId = "io.github.jameslac.healthiswealth.debug"
         )
         val repo = container.demoHealthRepository
+        val anchor = LocalDate(2027, 1, 1)
+        val ninetyDayRange = repo.getSnapshotsInRange(anchor.minus(89, DateTimeUnit.DAY), anchor)
+        assertEquals(FakeHealthRepository.EXTENDED_HISTORY_DAYS, ninetyDayRange.size)
+
         val profile = repo.athleteProfile.value
-        val snapshot = repo.getDailySnapshot(LocalDate(2027, 1, 1))
+        val todaySnapshot = repo.getDailySnapshot(anchor)
+        val catalog = WorkoutDrillDownMapper.mapVitalsCatalog(todaySnapshot, ninetyDayRange, profile)
+        assertTrue(catalog.items.any { it.metricId == QuickStatMetricIds.DAILY_RECOVERY })
+        assertTrue(catalog.items.any { it.metricId == QuickStatMetricIds.OVERNIGHT_HRV })
+        assertTrue(catalog.items.any { it.metricId == QuickStatMetricIds.VO2_MAX })
 
-        val catalog = LiveRepositoryDrillDownResolver.buildCatalogMetrics(snapshot, profile)
-        assertTrue(catalog.any { it.id == QuickStatMetricIds.DAILY_RECOVERY })
-        assertTrue(catalog.any { it.id == QuickStatMetricIds.OVERNIGHT_HRV })
-
-        val vendorId = snapshot.vendorMetrics.first().id
-        val resolvedVendor = LiveRepositoryDrillDownResolver.resolveMetricById(vendorId, snapshot, profile)
-        assertNotNull(resolvedVendor)
-        assertEquals(vendorId, resolvedVendor.id)
-
-        val workout = snapshot.workouts.first()
-        val mappedWorkout = LiveRepositoryDrillDownResolver.mapWorkoutSample(workout, profile)
-        assertEquals(workout.id, mappedWorkout.id)
-        assertTrue(mappedWorkout.detailNotes.contains("HR Zones"))
+        val workout = todaySnapshot.workouts.first()
+        val detail = WorkoutDrillDownMapper.mapWorkoutDetail(workout, workout.id, profile)
+        val ready = assertIs<io.github.jameslac.healthiswealth.feature.dashboard.drilldown.WorkoutDetailUiState.Ready>(
+            detail
+        )
+        assertEquals(workout.id, ready.workoutId)
+        assertEquals(5, ready.zoneRows.size)
+        assertTrue(ready.streams.isNotEmpty())
     }
 
     private fun createTestNavigationState(

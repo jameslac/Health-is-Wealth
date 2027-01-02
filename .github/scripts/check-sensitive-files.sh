@@ -33,7 +33,7 @@ is_allowed_dev_vars_template() {
 is_synthetic_fixture_path() {
   local path_lower="$1"
   case "$path_lower" in
-    */src/test/*|src/test/*|*/src/commontest/*|src/commontest/*|*/src/androidtest/*|src/androidtest/*|*/src/androidunittest/*|src/androidunittest/*|*/src/iostest/*|src/iostest/*|*/src/jvmtest/*|src/jvmtest/*|*/fixtures/*|fixtures/*)
+    */src/test/*|src/test/*|*/src/commontest/*|src/commontest/*|*/src/androidtest/*|src/androidtest/*|*/src/androidhosttest/*|src/androidhosttest/*|*/src/androidunittest/*|src/androidunittest/*|*/src/iostest/*|src/iostest/*|*/src/jvmtest/*|src/jvmtest/*|*/fixtures/*|fixtures/*)
       return 0
       ;;
     *)

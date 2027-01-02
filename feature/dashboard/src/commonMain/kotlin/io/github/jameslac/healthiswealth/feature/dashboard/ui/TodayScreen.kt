@@ -84,6 +84,7 @@ fun TodayRouteScreen(
     onMetricClick: (String) -> Unit,
     onWorkoutClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onMetricClickWithDate: ((metricId: String, anchorDateIso: String?) -> Unit)? = null,
     demoChip: TodayDemoChipUiModel? = null,
     previewModeFlow: Flow<DashboardPreviewMode> = MutableStateFlow(DashboardPreviewMode.Live),
     onResetPreviewMode: (() -> Unit)? = null,
@@ -127,7 +128,14 @@ fun TodayRouteScreen(
         onStepNextDay = viewModel::stepNextDay,
         onJumpToToday = viewModel::jumpToToday,
         onRetry = viewModel::retry,
-        onMetricClick = onMetricClick,
+        onMetricClick = { metricId ->
+            val pastAnchorIso = uiState.header?.takeIf { it.isViewingPastDate }?.selectedDate?.toString()
+            if (onMetricClickWithDate != null) {
+                onMetricClickWithDate(metricId, pastAnchorIso)
+            } else {
+                onMetricClick(metricId)
+            }
+        },
         onWorkoutClick = onWorkoutClick,
         demoChip = demoChip,
         scrollToTopRequests = scrollToTopRequests,

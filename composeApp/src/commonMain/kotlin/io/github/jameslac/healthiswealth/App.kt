@@ -26,6 +26,9 @@ import io.github.jameslac.healthiswealth.di.DefaultAppContainer
 import io.github.jameslac.healthiswealth.feature.dashboard.DashboardPreviewMode
 import io.github.jameslac.healthiswealth.feature.dashboard.TodayDemoChipUiModel
 import io.github.jameslac.healthiswealth.feature.dashboard.TodayViewModel
+import io.github.jameslac.healthiswealth.feature.dashboard.drilldown.ui.MetricDetailRouteScreen
+import io.github.jameslac.healthiswealth.feature.dashboard.drilldown.ui.TrendsRouteScreen
+import io.github.jameslac.healthiswealth.feature.dashboard.drilldown.ui.WorkoutDetailRouteScreen
 import io.github.jameslac.healthiswealth.feature.dashboard.ui.TodayRouteScreen
 import io.github.jameslac.healthiswealth.navigation.AdaptiveNavigationShell
 import io.github.jameslac.healthiswealth.navigation.AppNavigator
@@ -33,6 +36,7 @@ import io.github.jameslac.healthiswealth.navigation.ChallengesRoute
 import io.github.jameslac.healthiswealth.navigation.CoachRoute
 import io.github.jameslac.healthiswealth.navigation.MetricDetailRoute
 import io.github.jameslac.healthiswealth.navigation.MoreRoute
+import io.github.jameslac.healthiswealth.navigation.MoreSectionId
 import io.github.jameslac.healthiswealth.navigation.MoreSectionRoute
 import io.github.jameslac.healthiswealth.navigation.OnboardingRoute
 import io.github.jameslac.healthiswealth.navigation.QuickStatBadgeItem
@@ -48,13 +52,10 @@ import io.github.jameslac.healthiswealth.navigation.WorkoutDetailRoute
 import io.github.jameslac.healthiswealth.navigation.rememberAppNavigationState
 import io.github.jameslac.healthiswealth.screens.DEFAULT_DEMO_QUICK_STATS
 import io.github.jameslac.healthiswealth.screens.DemoControlsBottomSheet
-import io.github.jameslac.healthiswealth.screens.MetricDetailShellScreen
 import io.github.jameslac.healthiswealth.screens.MoreSectionShellScreen
 import io.github.jameslac.healthiswealth.screens.MoreShellScreen
 import io.github.jameslac.healthiswealth.screens.OnboardingScreen
 import io.github.jameslac.healthiswealth.screens.ReservedDestinationShellScreen
-import io.github.jameslac.healthiswealth.screens.TrendsShellScreen
-import io.github.jameslac.healthiswealth.screens.WorkoutDetailShellScreen
 import io.github.jameslac.healthiswealth.settings.SettingsAboutScreen
 import io.github.jameslac.healthiswealth.settings.SettingsAppearanceRouteScreen
 import io.github.jameslac.healthiswealth.settings.SettingsDataOnboardingRouteScreen
@@ -87,6 +88,11 @@ fun App(appContainer: AppContainer, modifier: Modifier = Modifier) {
     val todayScrollToTop = remember(navigator) {
         navigator.reselectEvents
             .filter { it == TopLevelDestination.Today }
+            .map {}
+    }
+    val trendsScrollToTop = remember(navigator) {
+        navigator.reselectEvents
+            .filter { it == TopLevelDestination.Trends }
             .map {}
     }
     val previewModeFlow = remember(appContainer) {
@@ -140,6 +146,14 @@ fun App(appContainer: AppContainer, modifier: Modifier = Modifier) {
                     onMetricClick = { metricId ->
                         navigator.navigate(MetricDetailRoute(metricId = metricId))
                     },
+                    onMetricClickWithDate = { metricId, anchorDateIso ->
+                        navigator.navigate(
+                            MetricDetailRoute(
+                                metricId = metricId,
+                                anchorDateIso = anchorDateIso
+                            )
+                        )
+                    },
                     onWorkoutClick = { workoutId ->
                         navigator.navigate(WorkoutDetailRoute(workoutId = workoutId))
                     },
@@ -159,7 +173,7 @@ fun App(appContainer: AppContainer, modifier: Modifier = Modifier) {
                 )
             }
             entry<TrendsRoute> {
-                TrendsShellScreen(
+                TrendsRouteScreen(
                     healthRepository = appContainer.healthRepository,
                     onMetricClick = { metricId ->
                         navigator.navigate(MetricDetailRoute(metricId = metricId))
@@ -167,7 +181,10 @@ fun App(appContainer: AppContainer, modifier: Modifier = Modifier) {
                     onWorkoutClick = { workoutId ->
                         navigator.navigate(WorkoutDetailRoute(workoutId = workoutId))
                     },
-                    reselectEvents = navigator.reselectEvents
+                    onOpenWorkoutLog = {
+                        navigator.navigate(MoreSectionRoute(sectionId = MoreSectionId.WorkoutLog))
+                    },
+                    scrollToTopRequests = trendsScrollToTop
                 )
             }
             entry<CoachRoute> {
@@ -240,14 +257,15 @@ fun App(appContainer: AppContainer, modifier: Modifier = Modifier) {
                 )
             }
             entry<MetricDetailRoute> { route ->
-                MetricDetailShellScreen(
+                MetricDetailRouteScreen(
                     metricId = route.metricId,
+                    anchorDateIso = route.anchorDateIso,
                     healthRepository = appContainer.healthRepository,
                     onBack = { navigator.goBack() }
                 )
             }
             entry<WorkoutDetailRoute> { route ->
-                WorkoutDetailShellScreen(
+                WorkoutDetailRouteScreen(
                     workoutId = route.workoutId,
                     healthRepository = appContainer.healthRepository,
                     onBack = { navigator.goBack() }

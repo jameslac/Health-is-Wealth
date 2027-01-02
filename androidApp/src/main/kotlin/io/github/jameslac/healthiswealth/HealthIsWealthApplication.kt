@@ -16,7 +16,10 @@ class HealthIsWealthApplication : Application() {
                 buildType = BuildConfig.BUILD_TYPE
             ),
             applicationId = BuildConfig.APPLICATION_ID,
-            appUpdater = GitHubReleaseAppUpdater(applicationContext)
+            appUpdater = GitHubReleaseAppUpdater(
+                context = applicationContext,
+                allowPreviewChannel = BuildConfig.DEBUG
+            )
         )
     }
 }

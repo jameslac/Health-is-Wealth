@@ -402,11 +402,17 @@ private fun TodayReadyBody(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                TodayHeroSynthesisSection(
-                    hero = body.hero,
-                    layoutPreset = layoutPreset,
-                    onMetricClick = onMetricClick
-                )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    DashboardSectionOverline(title = "Daily Synthesis")
+                    TodayHeroSynthesisSection(
+                        hero = body.hero,
+                        layoutPreset = layoutPreset,
+                        onMetricClick = onMetricClick
+                    )
+                }
                 if (body.vendorSignals != null) {
                     VendorSignalsSection(
                         section = body.vendorSignals,

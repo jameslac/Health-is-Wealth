@@ -6,8 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -329,7 +327,6 @@ private fun VitalInlineMicroVisual(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SecondaryVitalsSection(
     chips: List<SecondaryVitalChipUiModel>,
@@ -403,53 +400,97 @@ internal fun SecondaryVitalsSection(
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             border = border
         ) {
-            FlowRow(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                for (chip in chips) {
-                    val clickMod = if (chip.metricId != null) {
-                        Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .clickable { onMetricClick(chip.metricId) }
-                    } else {
-                        Modifier
-                    }
+                for (pair in chips.chunked(2)) {
                     Row(
-                        modifier = clickMod
-                            .padding(horizontal = 4.dp, vertical = 2.dp)
-                            .semantics(mergeDescendants = true) {
-                                if (chip.metricId != null) role = Role.Button
-                                contentDescription = chip.spokenSummary
-                            },
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = chip.label.uppercase(),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp,
-                                letterSpacing = 0.6.sp
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        SecondaryVitalPairCell(
+                            chip = pair[0],
+                            onMetricClick = onMetricClick,
+                            modifier = Modifier.weight(1f)
                         )
-                        Text(
-                            text = chip.value,
-                            style = HealthTheme.numericTypography.deltaLabel,
-                            color = if (chip.isHighlighted) {
-                                HealthTheme.colors.sleep.accent
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            }
-                        )
+                        if (pair.size > 1) {
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .fillMaxHeight()
+                                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                            )
+                            SecondaryVitalPairCell(
+                                chip = pair[1],
+                                onMetricClick = onMetricClick,
+                                modifier = Modifier.weight(1f)
+                            )
+                        } else if (chips.size > 1) {
+                            Spacer(modifier = Modifier.width(1.dp))
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SecondaryVitalPairCell(
+    chip: SecondaryVitalChipUiModel,
+    onMetricClick: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val clickMod = if (chip.metricId != null) {
+        Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .clickable { onMetricClick(chip.metricId) }
+    } else {
+        Modifier
+    }
+    Row(
+        modifier = modifier
+            .then(clickMod)
+            .padding(vertical = 2.dp)
+            .semantics(mergeDescendants = true) {
+                if (chip.metricId != null) role = Role.Button
+                contentDescription = chip.spokenSummary
+            },
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = chip.label.uppercase(),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = FontWeight.Bold,
+                fontSize = 10.sp,
+                letterSpacing = 0.6.sp
+            ),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f)
+                .alignByBaseline()
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = chip.value,
+            style = HealthTheme.numericTypography.deltaLabel,
+            color = if (chip.isHighlighted) {
+                HealthTheme.colors.sleep.accent
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+            maxLines = 1,
+            modifier = Modifier.alignByBaseline()
+        )
     }
 }
 

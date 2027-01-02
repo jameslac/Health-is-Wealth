@@ -31,10 +31,10 @@ private const val STOP_TIMEOUT_MILLIS = 5_000L
 @Immutable
 data class SettingsMenuItem(
     val title: String,
-    val trailingValue: String,
+    val subtitle: String = "",
+    val trailingValue: String = "",
     val icon: ImageVector,
-    val targetRoute: SettingsFlowRoute,
-    val subtitle: String? = null
+    val targetRoute: SettingsFlowRoute
 )
 
 @Immutable

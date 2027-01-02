@@ -3,6 +3,7 @@ package io.github.jameslac.healthiswealth.feature.dashboard
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.jameslac.healthiswealth.core.domain.repository.HealthRepository
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,7 +31,8 @@ class TodayViewModel(
     private val healthRepository: HealthRepository,
     private val previewModeFlow: Flow<DashboardPreviewMode> = MutableStateFlow(DashboardPreviewMode.Live),
     private val onResetPreviewMode: (() -> Unit)? = null,
-    initialSelectedDateIso: String? = null
+    initialSelectedDateIso: String? = null,
+    coroutineScope: CoroutineScope? = null
 ) : ViewModel() {
     private val explicitSelectedDate = MutableStateFlow(parseIsoLocalDateOrNull(initialSelectedDateIso))
     private val retryTrigger = MutableStateFlow(0)
@@ -92,7 +94,7 @@ class TodayViewModel(
             }
         }
     }.stateIn(
-        scope = viewModelScope,
+        scope = coroutineScope ?: viewModelScope,
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
         initialValue = TodayUiState(
             header = null,

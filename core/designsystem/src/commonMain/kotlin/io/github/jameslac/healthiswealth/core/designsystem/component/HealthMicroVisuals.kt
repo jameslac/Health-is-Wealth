@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,6 +38,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -52,6 +54,12 @@ private const val GAUGE_START_ANGLE = 145f
 private const val GAUGE_MAX_SWEEP = 250f
 private const val MAX_PILLAR_SCORE = 100f
 private const val MIN_SPARKBAR_RATIO = 0.20f
+private const val COMPACT_STROKE_SCALE = 0.88f
+
+private val TIGHT_CENTERED_LINE_HEIGHT_STYLE = LineHeightStyle(
+    alignment = LineHeightStyle.Alignment.Center,
+    trim = LineHeightStyle.Trim.Both
+)
 
 /**
  * Single segment in a [ProportionalStageBar] (e.g., sleep stage or heart-rate training zone).
@@ -94,7 +102,7 @@ fun RadialPillarGauge(
         Modifier
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .then(clickModifier)
             .padding(horizontal = 2.dp, vertical = 2.dp)
@@ -107,19 +115,23 @@ fun RadialPillarGauge(
             },
         contentAlignment = Alignment.TopCenter
     ) {
+        val resolvedDiameter = minOf(diameter, maxWidth)
+        val isCompactDial = resolvedDiameter < 86.dp
+        val resolvedStroke = if (isCompactDial) strokeWidth * COMPACT_STROKE_SCALE else strokeWidth
+
         Box(
             modifier = Modifier
-                .width(diameter)
-                .height(diameter + 4.dp)
+                .width(resolvedDiameter)
+                .height(resolvedDiameter + 6.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(diameter)
+                    .size(resolvedDiameter)
                     .align(Alignment.TopCenter),
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.matchParentSize()) {
-                    val strokePx = strokeWidth.toPx()
+                    val strokePx = resolvedStroke.toPx()
                     val arcRadius = (size.minDimension - strokePx) / 2f
                     val center = Offset(size.width / 2f, size.height / 2f)
                     val topLeft = Offset(center.x - arcRadius, center.y - arcRadius)
@@ -147,42 +159,12 @@ fun RadialPillarGauge(
                     }
                 }
 
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(1.dp),
-                    modifier = Modifier.offset(y = (-2).dp)
-                ) {
-                    val numericStyle = if (diameter >= 104.dp) {
-                        HealthTheme.numericTypography.heroMetric.copy(
-                            fontSize = 30.sp,
-                            lineHeight = 32.sp
-                        )
-                    } else {
-                        HealthTheme.numericTypography.cardMetric.copy(
-                            fontSize = 23.sp,
-                            lineHeight = 25.sp
-                        )
-                    }
-                    Text(
-                        text = scoreDisplay,
-                        style = numericStyle,
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = label.uppercase(),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 9.sp,
-                            lineHeight = 11.sp,
-                            letterSpacing = 0.6.sp
-                        ),
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                RadialPillarCenterText(
+                    scoreDisplay = scoreDisplay,
+                    label = label,
+                    resolvedDiameter = resolvedDiameter,
+                    isCompactDial = isCompactDial
+                )
             }
 
             Row(
@@ -205,6 +187,60 @@ fun RadialPillarGauge(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun RadialPillarCenterText(scoreDisplay: String, label: String, resolvedDiameter: Dp, isCompactDial: Boolean) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .offset(y = (-4).dp)
+    ) {
+        val numericStyle = when {
+            resolvedDiameter >= 104.dp ->
+                HealthTheme.numericTypography.heroMetric.copy(
+                    fontSize = 30.sp,
+                    lineHeight = 32.sp,
+                    lineHeightStyle = TIGHT_CENTERED_LINE_HEIGHT_STYLE
+                )
+            isCompactDial ->
+                HealthTheme.numericTypography.cardMetric.copy(
+                    fontSize = 20.sp,
+                    lineHeight = 22.sp,
+                    lineHeightStyle = TIGHT_CENTERED_LINE_HEIGHT_STYLE
+                )
+            else ->
+                HealthTheme.numericTypography.cardMetric.copy(
+                    fontSize = 23.sp,
+                    lineHeight = 25.sp,
+                    lineHeightStyle = TIGHT_CENTERED_LINE_HEIGHT_STYLE
+                )
+        }
+        Text(
+            text = scoreDisplay,
+            style = numericStyle,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(
+            text = label.uppercase(),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = FontWeight.Bold,
+                fontSize = if (isCompactDial) 7.5.sp else 8.5.sp,
+                lineHeight = if (isCompactDial) 9.sp else 10.sp,
+                letterSpacing = 0.3.sp,
+                lineHeightStyle = TIGHT_CENTERED_LINE_HEIGHT_STYLE
+            ),
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

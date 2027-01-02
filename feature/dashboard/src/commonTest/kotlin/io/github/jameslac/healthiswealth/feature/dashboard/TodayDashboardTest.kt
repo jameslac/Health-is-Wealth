@@ -93,7 +93,8 @@ class TodayDashboardTest {
         val previewMode = MutableStateFlow(DashboardPreviewMode.Live)
         val viewModel = TodayViewModel(
             healthRepository = repo,
-            previewModeFlow = previewMode
+            previewModeFlow = previewMode,
+            coroutineScope = backgroundScope
         )
 
         val collectJob = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {

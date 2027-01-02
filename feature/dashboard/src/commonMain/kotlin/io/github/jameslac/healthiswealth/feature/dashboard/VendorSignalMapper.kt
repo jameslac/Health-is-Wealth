@@ -138,7 +138,7 @@ internal object VendorSignalMapper {
         val drained = metric.metadata["drained"]
         val currentEnd = metric.metadata["currentEnd"]
         val startNote = if (charged != null && drained != null) {
-            "Charged $charged · Drained $drained"
+            "Chg $charged · Drn $drained"
         } else {
             "24h intraday stream"
         }

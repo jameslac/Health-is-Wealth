@@ -28,6 +28,7 @@ import io.github.jameslac.healthiswealth.core.designsystem.component.GroupedInse
 import io.github.jameslac.healthiswealth.core.designsystem.component.GroupedInsetSection
 import io.github.jameslac.healthiswealth.core.designsystem.foundation.HealthIcons
 import io.github.jameslac.healthiswealth.core.designsystem.theme.HealthIsWealthTheme
+import io.github.jameslac.healthiswealth.core.domain.AppBuildInfo
 import io.github.jameslac.healthiswealth.core.domain.demo.DemoVendorProfile
 import io.github.jameslac.healthiswealth.di.AppContainer
 import io.github.jameslac.healthiswealth.navigation.SettingsAboutRoute
@@ -48,9 +49,31 @@ fun SettingsRouteScreen(
     viewModel: SettingsViewModel = viewModel { appContainer.createSettingsViewModel() }
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val theme = uiState.themeSettings
+    val preferencesGroup = buildPreferencesSettingsItems(uiState = uiState)
+    val systemGroup = buildSystemSettingsItems(
+        buildInfo = appContainer.buildInfo,
+        isAppUpdaterSupported = appContainer.appUpdater.isSupported
+    )
 
-    val preferencesGroup = listOf(
+    SettingsMenuScreen(
+        preferencesGroup = preferencesGroup,
+        systemGroup = systemGroup,
+        onSelectSubMenu = onSelectSubMenu,
+        onBack = onCloseSettings,
+        modifier = modifier
+    )
+}
+
+internal fun buildSettingsMenuItems(
+    uiState: SettingsUiState,
+    buildInfo: AppBuildInfo,
+    isAppUpdaterSupported: Boolean
+): List<SettingsMenuItem> = buildPreferencesSettingsItems(uiState) +
+    buildSystemSettingsItems(buildInfo = buildInfo, isAppUpdaterSupported = isAppUpdaterSupported)
+
+private fun buildPreferencesSettingsItems(uiState: SettingsUiState): List<SettingsMenuItem> {
+    val theme = uiState.themeSettings
+    return listOf(
         SettingsMenuItem(
             title = "Appearance",
             subtitle = "${theme.themeMode.displayName} · ${theme.healthPalettePreset.displayName}",
@@ -66,14 +89,20 @@ fun SettingsRouteScreen(
             targetRoute = SettingsDataOnboardingRoute
         )
     )
+}
 
-    val systemGroup = buildList {
-        if (appContainer.appUpdater.isSupported) {
+private fun buildSystemSettingsItems(buildInfo: AppBuildInfo, isAppUpdaterSupported: Boolean): List<SettingsMenuItem> =
+    buildList {
+        if (isAppUpdaterSupported) {
             add(
                 SettingsMenuItem(
                     title = "Check for Updates",
-                    subtitle = "Stable releases & side-by-side PR preview builds",
-                    trailingValue = if (appContainer.buildInfo.isDebug) "Preview" else "Stable",
+                    subtitle = if (buildInfo.isDebug) {
+                        "Stable releases & side-by-side PR preview builds"
+                    } else {
+                        "Signed in-place updates via GitHub Releases"
+                    },
+                    trailingValue = if (buildInfo.isDebug) "Preview" else "Stable",
                     icon = HealthIcons.DownloadUpdate,
                     targetRoute = SettingsUpdatesRoute
                 )
@@ -83,21 +112,12 @@ fun SettingsRouteScreen(
             SettingsMenuItem(
                 title = "About",
                 subtitle = "Local-first architecture & build metadata",
-                trailingValue = "v${appContainer.buildInfo.versionName}",
+                trailingValue = buildInfo.formattedVersion,
                 icon = HealthIcons.StatusNeutral,
                 targetRoute = SettingsAboutRoute
             )
         )
     }
-
-    SettingsMenuScreen(
-        preferencesGroup = preferencesGroup,
-        systemGroup = systemGroup,
-        onSelectSubMenu = onSelectSubMenu,
-        onBack = onCloseSettings,
-        modifier = modifier
-    )
-}
 
 /**
  * Stateless Settings hub organizing sub-menus into sleek grouped inset containers with
@@ -131,8 +151,8 @@ fun SettingsMenuScreen(
                     preferencesGroup.forEachIndexed { index, item ->
                         GroupedInsetNavRow(
                             title = item.title,
-                            subtitle = item.subtitle,
-                            trailingValue = item.trailingValue,
+                            subtitle = item.subtitle.takeIf { it.isNotBlank() },
+                            trailingValue = item.trailingValue.takeIf { it.isNotBlank() },
                             leadingIcon = item.icon,
                             showDivider = index < preferencesGroup.lastIndex,
                             onClick = { onSelectSubMenu(item.targetRoute) }
@@ -149,8 +169,8 @@ fun SettingsMenuScreen(
                     systemGroup.forEachIndexed { index, item ->
                         GroupedInsetNavRow(
                             title = item.title,
-                            subtitle = item.subtitle,
-                            trailingValue = item.trailingValue,
+                            subtitle = item.subtitle.takeIf { it.isNotBlank() },
+                            trailingValue = item.trailingValue.takeIf { it.isNotBlank() },
                             leadingIcon = item.icon,
                             showDivider = index < systemGroup.lastIndex,
                             onClick = { onSelectSubMenu(item.targetRoute) }

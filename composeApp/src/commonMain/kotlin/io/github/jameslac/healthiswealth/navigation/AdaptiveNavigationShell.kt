@@ -45,6 +45,8 @@ fun AdaptiveNavigationShell(
     quickStats: List<QuickStatBadgeItem>,
     entryProvider: (NavKey) -> NavEntry<NavKey>,
     modifier: Modifier = Modifier,
+    isViewingPastDate: Boolean = false,
+    onJumpToToday: (() -> Unit)? = null,
     destinations: List<TopLevelDestination> = TopLevelDestination.visibleDestinations
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -94,7 +96,9 @@ fun AdaptiveNavigationShell(
                             onQuickStatClick = { metricId ->
                                 navigator.navigate(MetricDetailRoute(metricId = metricId))
                             },
-                            onOpenSettings = navigator::openSettings
+                            onOpenSettings = navigator::openSettings,
+                            isViewingPastDate = isViewingPastDate,
+                            onJumpToToday = onJumpToToday
                         )
                     }
 

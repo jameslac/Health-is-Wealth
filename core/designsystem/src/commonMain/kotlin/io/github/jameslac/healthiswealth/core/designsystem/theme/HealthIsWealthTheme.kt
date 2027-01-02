@@ -54,6 +54,7 @@ fun HealthIsWealthTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     surfacePreset: SurfacePalettePreset = SurfacePalettePreset.Slate,
     healthPalettePreset: HealthPalettePreset = HealthPalettePreset.Spectrum,
+    todayLayoutPreset: TodayLayoutPreset = TodayLayoutPreset.Chrono,
     content: @Composable () -> Unit
 ) {
     val colorScheme = surfaceColorScheme(preset = surfacePreset, darkTheme = darkTheme)
@@ -61,6 +62,7 @@ fun HealthIsWealthTheme(
     val themeConfig = HealthThemeConfig(
         surfacePreset = surfacePreset,
         healthPalettePreset = healthPalettePreset,
+        todayLayoutPreset = todayLayoutPreset,
         isDark = darkTheme
     )
 

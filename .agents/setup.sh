@@ -173,5 +173,5 @@ gradle.allprojects { proj ->
 EOF
 
 echo "Warming Gradle wrapper & unit test caches..."
-(cd "$REPO_ROOT" && ./gradlew :core:domain:jvmTest :core:designsystem:testAndroidHostTest :composeApp:testAndroidHostTest :androidApp:testDebugUnitTest --no-daemon)
+(cd "$REPO_ROOT" && ./gradlew :core:domain:jvmTest :core:designsystem:testAndroidHostTest :feature:dashboard:testAndroidHostTest :composeApp:testAndroidHostTest :androidApp:testDebugUnitTest --no-daemon)
 echo "Environment setup complete."

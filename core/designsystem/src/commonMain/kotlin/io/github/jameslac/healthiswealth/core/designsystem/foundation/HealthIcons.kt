@@ -168,6 +168,14 @@ object HealthIcons {
         }
     }
 
+    val ChevronLeft: ImageVector by lazy {
+        strokeIcon(name = "ChevronLeft") {
+            moveTo(14.5f, 6.5f)
+            lineTo(9f, 12f)
+            lineTo(14.5f, 17.5f)
+        }
+    }
+
     val ChevronRight: ImageVector by lazy {
         strokeIcon(name = "ChevronRight") {
             moveTo(9.5f, 6.5f)

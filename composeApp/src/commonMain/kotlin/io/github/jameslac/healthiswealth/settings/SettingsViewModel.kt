@@ -7,10 +7,14 @@ import androidx.lifecycle.viewModelScope
 import io.github.jameslac.healthiswealth.core.designsystem.theme.AppThemeMode
 import io.github.jameslac.healthiswealth.core.designsystem.theme.HealthPalettePreset
 import io.github.jameslac.healthiswealth.core.designsystem.theme.SurfacePalettePreset
+import io.github.jameslac.healthiswealth.core.designsystem.theme.TodayLayoutPreset
+import io.github.jameslac.healthiswealth.core.domain.demo.DemoVendorProfile
+import io.github.jameslac.healthiswealth.core.domain.demo.FakeHealthRepository
 import io.github.jameslac.healthiswealth.di.OnboardingSessionRepository
 import io.github.jameslac.healthiswealth.di.OnboardingSessionState
 import io.github.jameslac.healthiswealth.di.ThemeSettingsRepository
 import io.github.jameslac.healthiswealth.di.ThemeUserSettings
+import io.github.jameslac.healthiswealth.feature.dashboard.DashboardPreviewMode
 import io.github.jameslac.healthiswealth.navigation.SettingsFlowRoute
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -20,14 +24,15 @@ import kotlinx.coroutines.flow.stateIn
 private const val STOP_TIMEOUT_MILLIS = 5_000L
 
 /**
- * Extensible menu entry descriptor for the Settings hub screen so future sections (Connections,
- * Encrypted Local Backup, Quick-Stat Customization, Privacy) can be added, renamed, or reordered
- * without rewriting layout code.
+ * Extensible menu entry descriptor for the grouped-inset Settings hub screen so future sections
+ * (Connections, Encrypted Local Backup, Quick-Stat Customization, Privacy) can be added, renamed,
+ * or reordered cleanly.
  */
 @Immutable
 data class SettingsMenuItem(
     val title: String,
-    val subtitle: String,
+    val subtitle: String = "",
+    val trailingValue: String = "",
     val icon: ImageVector,
     val targetRoute: SettingsFlowRoute
 )
@@ -35,7 +40,8 @@ data class SettingsMenuItem(
 @Immutable
 data class SettingsUiState(
     val themeSettings: ThemeUserSettings = ThemeUserSettings(),
-    val onboardingState: OnboardingSessionState = OnboardingSessionState()
+    val onboardingState: OnboardingSessionState = OnboardingSessionState(),
+    val demoVendorProfile: DemoVendorProfile = DemoVendorProfile.GARMIN
 )
 
 /**
@@ -44,22 +50,26 @@ data class SettingsUiState(
  */
 class SettingsViewModel(
     private val themeSettingsRepository: ThemeSettingsRepository,
-    private val onboardingSessionRepository: OnboardingSessionRepository
+    private val onboardingSessionRepository: OnboardingSessionRepository,
+    private val demoHealthRepository: FakeHealthRepository
 ) : ViewModel() {
     val uiState: StateFlow<SettingsUiState> = combine(
         themeSettingsRepository.settings,
-        onboardingSessionRepository.state
-    ) { theme, onboarding ->
+        onboardingSessionRepository.state,
+        demoHealthRepository.vendorProfile
+    ) { theme, onboarding, vendorProfile ->
         SettingsUiState(
             themeSettings = theme,
-            onboardingState = onboarding
+            onboardingState = onboarding,
+            demoVendorProfile = vendorProfile
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
         initialValue = SettingsUiState(
             themeSettings = themeSettingsRepository.settings.value,
-            onboardingState = onboardingSessionRepository.state.value
+            onboardingState = onboardingSessionRepository.state.value,
+            demoVendorProfile = demoHealthRepository.vendorProfile.value
         )
     )
 
@@ -75,7 +85,20 @@ class SettingsViewModel(
         themeSettingsRepository.setHealthPalettePreset(preset)
     }
 
+    fun onTodayLayoutPresetChange(preset: TodayLayoutPreset) {
+        themeSettingsRepository.setTodayLayoutPreset(preset)
+    }
+
+    fun onDemoVendorProfileChange(profile: DemoVendorProfile) {
+        demoHealthRepository.setVendorProfile(profile)
+    }
+
+    fun onDashboardPreviewModeChange(mode: DashboardPreviewMode) {
+        onboardingSessionRepository.setDashboardPreviewMode(mode)
+    }
+
     fun onResetToDemoData() {
         onboardingSessionRepository.chooseDemoData()
+        onboardingSessionRepository.setDashboardPreviewMode(DashboardPreviewMode.Live)
     }
 }

@@ -11,8 +11,8 @@ Thank you for contributing! Before opening a pull request, please review [`AGENT
 ## Local Verification
 
 ```bash
-# Run shared domain, design system, composeApp navigation, and Android unit tests
-./gradlew :core:domain:jvmTest :core:designsystem:testAndroidHostTest :composeApp:testAndroidHostTest :androidApp:testDebugUnitTest
+# Run shared domain, design system, dashboard, composeApp navigation, and Android unit tests
+./gradlew :core:domain:jvmTest :core:designsystem:testAndroidHostTest :feature:dashboard:testAndroidHostTest :composeApp:testAndroidHostTest :androidApp:testDebugUnitTest
 
 # Run Android Lint and verify debug + release builds
 ./gradlew :androidApp:lintDebug :androidApp:assembleDebug :androidApp:assembleRelease
@@ -32,6 +32,9 @@ cp iosApp/Configuration/Local.xcconfig.example iosApp/Configuration/Local.xcconf
   :core:designsystem:compileKotlinIosArm64 \
   :core:designsystem:compileKotlinIosSimulatorArm64 \
   :core:designsystem:iosSimulatorArm64Test \
+  :feature:dashboard:compileKotlinIosArm64 \
+  :feature:dashboard:compileKotlinIosSimulatorArm64 \
+  :feature:dashboard:iosSimulatorArm64Test \
   :composeApp:compileKotlinIosArm64 \
   :composeApp:compileKotlinIosSimulatorArm64 \
   :composeApp:iosSimulatorArm64Test \

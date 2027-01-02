@@ -5,9 +5,10 @@ A local-first, privacy-centric mobile health and performance app (**Android & iO
 ## Current Project Layout
 
 - `:androidApp` — Thin Android application wrapper (`com.android.application`, `io.github.jameslac.healthiswealth`, `minSdk = 31`, `HealthIsWealthApplication`, `MainActivity`, manifest, resources, signing, R8, GitHub Releases updater).
-- `:composeApp` — Shared Compose Multiplatform KMP library (`commonMain`) and iOS `ComposeUIViewController` (`iosMain`) exporting the static `ComposeApp` framework, wiring `AppContainer` DI, Navigation 3 (`1.2.0`) polymorphic `@Serializable NavKey` per-tab back stacks (`Today`, `Trends`, and a Garmin Connect-inspired `More` directory whose entries will also populate customizable middle tab slots), persistent Quick-Stats & Settings gear top utility bar, Settings sub-menus (`Appearance`, `Data & Onboarding`, `Check for Updates`, `About`), adaptive foldable `NavigationBar` (`< 600dp`) / `NavigationRail` (`>= 600dp`) shell, and chromeless first-run `OnboardingScreen`.
+- `:composeApp` — Shared Compose Multiplatform KMP library (`commonMain`) and iOS `ComposeUIViewController` (`iosMain`) exporting the static `ComposeApp` framework, wiring `AppContainer` DI, Navigation 3 (`1.2.0`) polymorphic `@Serializable NavKey` per-tab back stacks (`Today`, `Trends`, and a Garmin Connect-inspired grouped-inset `More` directory whose entries will also populate customizable middle tab slots), `TODAY`-anchored persistent Quick-Stats & Settings gear top utility bar, grouped-inset Settings sub-menus (`Appearance`, `Data & Demo Feed`, `Check for Updates`, `About`), adaptive foldable `NavigationBar` (`< 600dp`) / `NavigationRail` (`>= 600dp`) shell, and chromeless first-run `OnboardingScreen`.
 - `iosApp/` — Thin SwiftUI/Xcode host app embedding the compiled `ComposeApp` framework for iPhone & iOS Simulator.
-- `:core:designsystem` — Shared Compose Multiplatform design system (`commonMain`) with switchable surface themes (`Slate`, `Midnight`, `Sage`), colorblind-safe health palettes (`Spectrum`, `Horizon`) paired with feature `helpText` and non-color cues, tabular-numeral (`tnum`) typography, foldable/adaptive layout containers (`AdaptivePageContainer`, `AdaptiveCardGrid`), and accessible UI primitives.
+- `:feature:dashboard` — Shared Compose Multiplatform `Today` dashboard module (`commonMain`, Android `minSdk = 31` + iOS) backed strictly by `HealthRepository`, supporting three user-selectable `TodayLayoutPreset` styles (`Chrono` default, `Editorial`, `Bento`), date navigation, Hero 3-pillar daily synthesis (`Recovery`, `Sleep`, `Day Load`), capability-driven Tier 2 device signals, core & secondary vitals with inline baseline micro-visuals, workout summaries with 5-zone HR micro-bars, and live `QuickStatsMapper` top-bar badges.
+- `:core:designsystem` — Shared Compose Multiplatform design system (`commonMain`) with switchable surface themes (`Slate`, `Midnight`, `Sage`), colorblind-safe health palettes (`Spectrum`, `Horizon`), `TodayLayoutPreset` (`Chrono`, `Editorial`, `Bento`), tabular-numeral (`tnum`) typography, `GroupedInsetSection` menu containers, `HealthSegmentedControl` pill switchers, radial/inline micro-visuals (`RadialPillarGauge`, `BaselineRangeTrack`, `TrailingSparkBars`, `CompactSparkline`, `ZeroCenteredDeltaBar`), foldable/adaptive layout containers (`AdaptivePageContainer`, `AdaptiveCardGrid`), and accessible UI primitives.
 - `:core:domain` — Pure KMP domain module (`commonMain` targeting JVM/Android, `iosArm64`, and `iosSimulatorArm64` with zero UI or OS framework dependencies) containing `AppBuildInfo` / `AppUpdateInfo`, `CapturedTimeZone` & `WakeDateAttribution` (`kotlin.time.Instant` + `kotlinx-datetime` `0.9.1`), multi-source `DataProvenance` & `HealthDataDeduplicator`, Tier 1 raw biometrics + `AthleteProfile`, Tier 2 `VendorMetric` & 3-pillar `SynthesizedSummary` (`Recovery`, `Sleep`, `Load`), `HealthConnection` & reactive/`suspend` `HealthRepository`, `SynthesizedPillarCalculator`, deterministic 30-day `FakeHealthRepository` (Garmin, Polar, Google Health, Apple Health raw-only, and Garmin + Apple Health overlap profiles), and repo-wide Konsist (`1.0.0-beta.1`) architecture boundary tests.
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full KMP architecture and planned integration/feature modules, [`docs/ROADMAP.md`](docs/ROADMAP.md) for the step-by-step build order and active milestone issues, and [`AGENTS.md`](AGENTS.md) for contributor and security rules.
@@ -23,8 +24,8 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full KMP architecture
 ### Build & Verify Locally
 
 ```bash
-# Run pure-Kotlin domain tests, design system tests, composeApp navigation/serialization tests, and Android unit tests
-./gradlew :core:domain:jvmTest :core:designsystem:testAndroidHostTest :composeApp:testAndroidHostTest :androidApp:testDebugUnitTest
+# Run pure-Kotlin domain tests, design system tests, dashboard tests, composeApp navigation tests, and Android unit tests
+./gradlew :core:domain:jvmTest :core:designsystem:testAndroidHostTest :feature:dashboard:testAndroidHostTest :composeApp:testAndroidHostTest :androidApp:testDebugUnitTest
 
 # Run Android Lint checks
 ./gradlew :androidApp:lintDebug
@@ -40,6 +41,9 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full KMP architecture
   :core:designsystem:compileKotlinIosArm64 \
   :core:designsystem:compileKotlinIosSimulatorArm64 \
   :core:designsystem:iosSimulatorArm64Test \
+  :feature:dashboard:compileKotlinIosArm64 \
+  :feature:dashboard:compileKotlinIosSimulatorArm64 \
+  :feature:dashboard:iosSimulatorArm64Test \
   :composeApp:compileKotlinIosArm64 \
   :composeApp:compileKotlinIosSimulatorArm64 \
   :composeApp:iosSimulatorArm64Test \

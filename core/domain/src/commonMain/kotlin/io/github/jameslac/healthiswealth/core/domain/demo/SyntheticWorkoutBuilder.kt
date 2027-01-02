@@ -22,17 +22,21 @@ internal object SyntheticWorkoutBuilder {
     private const val WORKOUT_START_HOUR = 7
     private const val WORKOUT_START_MINUTE = 30
     private const val SECONDS_PER_MINUTE = 60L
-    private const val WORKOUT_STREAM_POINTS = 12
-    private const val STREAM_HR_WAVE_BPM = 14.0
-    private const val STREAM_HR_DIP_BPM = 6
-    private const val STREAM_POWER_DIP_WATTS = 12
+    private const val WORKOUT_STREAM_POINTS = 24
+    private const val STREAM_HR_WAVE_BPM = 16.0
+    private const val STREAM_HR_DIP_BPM = 10
+    private const val STREAM_POWER_DIP_WATTS = 16
     private const val RUN_BASE_CADENCE = 174
-    private const val RUN_CADENCE_MOD = 5
+    private const val RUN_CADENCE_MOD = 6
     private const val BIKE_BASE_CADENCE = 88
-    private const val BIKE_CADENCE_MOD = 4
+    private const val BIKE_CADENCE_MOD = 5
+    private const val STRENGTH_BASE_CADENCE = 28
+    private const val STRENGTH_CADENCE_MOD = 4
     private const val KCAL_HR_OFFSET = 65
     private const val KCAL_FACTOR = 0.115
     private const val RESTING_KCAL_PER_MIN = 1.4
+    private const val BASE_ELEVATION_METERS = 62.0
+    private const val SPEED_WAVE_VARIATION = 0.08
     private const val BASE_RUN_SLOT = 0
     private const val THRESHOLD_SLOT = 2
     private const val STRENGTH_SLOT = 4
@@ -45,8 +49,10 @@ internal object SyntheticWorkoutBuilder {
         dayStart: Instant,
         provenance: DataProvenance
     ): ActivityRecord? {
-        val isToday = index == totalDays - 1
-        val slot = if (isToday) THRESHOLD_SLOT else index % DAYS_IN_WEEK
+        val daysFromToday = (totalDays - 1) - index
+        val isToday = daysFromToday == 0
+        val canonicalOffset = (SyntheticDemoDataGenerator.DEFAULT_HISTORY_DAYS - 1) - daysFromToday
+        val slot = if (isToday) THRESHOLD_SLOT else canonicalOffset.mod(DAYS_IN_WEEK)
         val template = templateForSlot(slot) ?: return null
 
         val start = dayStart + WORKOUT_START_HOUR.hours + WORKOUT_START_MINUTE.minutes
@@ -57,6 +63,7 @@ internal object SyntheticWorkoutBuilder {
         val activeKcal = (template.durationMinutes * (template.avgHr - KCAL_HR_OFFSET) * KCAL_FACTOR)
             .roundToInt()
             .toDouble()
+        val avgCadence = stream.mapNotNull { it.cadenceRpm }.takeIf { it.isNotEmpty() }?.average()?.roundToInt()
 
         return ActivityRecord(
             id = "${provenance.sourceId}-workout-$date",
@@ -71,6 +78,8 @@ internal object SyntheticWorkoutBuilder {
             averageHrBpm = template.avgHr,
             maxHrBpm = template.maxHr,
             averagePowerWatts = template.avgPowerWatts,
+            averageCadenceRpm = avgCadence,
+            elevationGainMeters = template.elevationGainMeters,
             hrZoneDurations = zones,
             samples = stream,
             provenance = provenance.copy(externalRecordId = "${provenance.sourceId}-workout-$date"),
@@ -86,7 +95,8 @@ internal object SyntheticWorkoutBuilder {
             distanceMeters = 7_400.0,
             avgHr = 141,
             maxHr = 156,
-            avgPowerWatts = null
+            avgPowerWatts = null,
+            elevationGainMeters = 58.0
         )
         THRESHOLD_SLOT -> WorkoutTemplate(
             type = WorkoutType.RUNNING,
@@ -95,7 +105,8 @@ internal object SyntheticWorkoutBuilder {
             distanceMeters = 8_850.0,
             avgHr = 164,
             maxHr = 179,
-            avgPowerWatts = 295
+            avgPowerWatts = 295,
+            elevationGainMeters = 84.0
         )
         STRENGTH_SLOT -> WorkoutTemplate(
             type = WorkoutType.STRENGTH_TRAINING,
@@ -104,7 +115,8 @@ internal object SyntheticWorkoutBuilder {
             distanceMeters = null,
             avgHr = 126,
             maxHr = 152,
-            avgPowerWatts = null
+            avgPowerWatts = null,
+            elevationGainMeters = null
         )
         ENDURANCE_RIDE_SLOT -> WorkoutTemplate(
             type = WorkoutType.CYCLING,
@@ -113,27 +125,40 @@ internal object SyntheticWorkoutBuilder {
             distanceMeters = 41_500.0,
             avgHr = 139,
             maxHr = 161,
-            avgPowerWatts = 218
+            avgPowerWatts = 218,
+            elevationGainMeters = 365.0
         )
         else -> null
     }
 
-    private fun buildStreamSamples(template: WorkoutTemplate, durationSec: Long): List<ActivityTimeSeriesPoint> =
-        (0 until WORKOUT_STREAM_POINTS).map { step ->
-            val progress = step.toDouble() / WORKOUT_STREAM_POINTS.toDouble()
-            val hrOffset = (sin(progress * PI) * STREAM_HR_WAVE_BPM).roundToInt()
-            val cadence = if (template.type == WorkoutType.RUNNING) {
-                RUN_BASE_CADENCE + (step % RUN_CADENCE_MOD)
-            } else {
-                BIKE_BASE_CADENCE + (step % BIKE_CADENCE_MOD)
+    private fun buildStreamSamples(template: WorkoutTemplate, durationSec: Long): List<ActivityTimeSeriesPoint> {
+        val avgSpeedMps = template.distanceMeters?.let { it / durationSec.coerceAtLeast(1L).toDouble() }
+        return (0 until WORKOUT_STREAM_POINTS).map { step ->
+            val progress = step.toDouble() / (WORKOUT_STREAM_POINTS - 1).coerceAtLeast(1).toDouble()
+            val envelope = sin(progress * PI)
+            val intervalSurge = sin(progress * PI * 4.0) * 0.25
+            val hrOffset = ((envelope + intervalSurge) * STREAM_HR_WAVE_BPM).roundToInt()
+            val cadence = when (template.type) {
+                WorkoutType.RUNNING -> RUN_BASE_CADENCE + (step % RUN_CADENCE_MOD)
+                WorkoutType.CYCLING -> BIKE_BASE_CADENCE + (step % BIKE_CADENCE_MOD)
+                else -> STRENGTH_BASE_CADENCE + (step % STRENGTH_CADENCE_MOD)
+            }
+            val speed = avgSpeedMps?.let { base ->
+                base * (1.0 + (envelope - 0.5) * SPEED_WAVE_VARIATION)
+            }
+            val elevation = template.elevationGainMeters?.let { gain ->
+                BASE_ELEVATION_METERS + gain * (0.5 * progress + 0.5 * sin(progress * PI))
             }
             ActivityTimeSeriesPoint(
                 elapsedSeconds = (durationSec * step) / WORKOUT_STREAM_POINTS,
                 heartRateBpm = (template.avgHr - STREAM_HR_DIP_BPM + hrOffset).coerceAtMost(template.maxHr),
                 powerWatts = template.avgPowerWatts?.let { it - STREAM_POWER_DIP_WATTS + hrOffset * 2 },
-                cadenceRpm = cadence
+                cadenceRpm = cadence,
+                speedMetersPerSecond = speed,
+                elevationMeters = elevation
             )
         }
+    }
 
     private fun buildZoneDurations(slot: Int, totalSeconds: Long): List<HeartRateZoneDuration> {
         val z1Share = if (slot == THRESHOLD_SLOT) 0.15 else 0.24
@@ -163,6 +188,7 @@ internal object SyntheticWorkoutBuilder {
         val distanceMeters: Double?,
         val avgHr: Int,
         val maxHr: Int,
-        val avgPowerWatts: Int?
+        val avgPowerWatts: Int?,
+        val elevationGainMeters: Double?
     )
 }

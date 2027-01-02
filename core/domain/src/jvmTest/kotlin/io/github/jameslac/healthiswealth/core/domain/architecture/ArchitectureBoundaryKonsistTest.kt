@@ -149,6 +149,24 @@ class ArchitectureBoundaryKonsistTest {
         }
     }
 
+    @Test
+    fun `designsystem files drawing custom Canvas charts must declare explicit accessibility semantics`() {
+        val canvasFiles = Konsist
+            .scopeFromProduction(moduleName = "core/designsystem")
+            .files
+            .filter { file ->
+                file.imports.any { it.name == "androidx.compose.foundation.Canvas" }
+            }
+        assertTrue(canvasFiles.isNotEmpty(), "Expected Canvas chart/micro-visual files in :core:designsystem.")
+
+        canvasFiles.assertFalse { file ->
+            file.imports.none { importDecl ->
+                importDecl.name == "androidx.compose.ui.semantics.semantics" ||
+                    importDecl.name == "androidx.compose.ui.semantics.clearAndSetSemantics"
+            }
+        }
+    }
+
     private fun forbiddenImportPrefixesMatch(importName: String, prefixes: List<String>): Boolean =
         prefixes.any { prefix -> importName.startsWith(prefix) }
 

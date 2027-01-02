@@ -128,9 +128,13 @@ data object SettingsAboutRoute : SettingsFlowRoute
 
 /**
  * Drill-down route for inspecting an individual biometric or synthesized pillar across 7d/30d/90d.
+ *
+ * When [anchorDateIso] is provided (for example, when drilling down from a historical date on
+ * `Today`), the detail screen anchors its headline snapshot and trailing range to that date; when
+ * `null` (top-bar `TODAY` pills, `Trends`, or `More`), it anchors to `latestDate`.
  */
 @Serializable
-data class MetricDetailRoute(val metricId: String) : AppRoute
+data class MetricDetailRoute(val metricId: String, val anchorDateIso: String? = null) : AppRoute
 
 /**
  * Drill-down route for inspecting an individual workout / activity session.

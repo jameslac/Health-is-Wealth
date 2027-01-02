@@ -151,7 +151,9 @@ class DefaultAppContainer(
     override val buildInfo: AppBuildInfo,
     override val applicationId: String,
     override val appUpdater: AppUpdater = UnsupportedAppUpdater,
-    override val demoHealthRepository: FakeHealthRepository = FakeHealthRepository(),
+    override val demoHealthRepository: FakeHealthRepository = FakeHealthRepository(
+        historyDays = FakeHealthRepository.EXTENDED_HISTORY_DAYS
+    ),
     override val healthRepository: HealthRepository = demoHealthRepository,
     override val themeSettingsRepository: ThemeSettingsRepository = InMemoryThemeSettingsRepository(),
     override val onboardingSessionRepository: OnboardingSessionRepository =

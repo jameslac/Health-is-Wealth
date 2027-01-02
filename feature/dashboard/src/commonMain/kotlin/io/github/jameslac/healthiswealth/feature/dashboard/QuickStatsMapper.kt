@@ -218,8 +218,26 @@ private object QuickStatsSecondaryBadgeHelper {
             QuickStatMetricIds.SPO2 -> mapSpo2(metricId, snapshot)
             QuickStatMetricIds.RESPIRATION_RATE -> mapRespiration(metricId, snapshot)
             QuickStatMetricIds.SKIN_TEMP_DELTA -> mapSkinTemp(metricId, snapshot, profile)
+            QuickStatMetricIds.VO2_MAX -> mapVo2Max(metricId, snapshot)
             else -> null
         }
+
+    private fun mapVo2Max(metricId: String, snapshot: DailyHealthSnapshot): DashboardQuickStatUiModel {
+        val vo2 = snapshot.vitals?.vo2MaxMlKgMin
+        return if (vo2 == null) {
+            unavailableQuickStat(metricId, "VO2", "Today's VO2max", HealthCategory.Load)
+        } else {
+            val formatted = DashboardFormatting.formatOneDecimal(vo2)
+            DashboardQuickStatUiModel(
+                metricId = metricId,
+                shortLabel = "VO2",
+                value = formatted,
+                category = HealthCategory.Load,
+                status = HealthStatus.Optimal,
+                spokenSummary = "Today's VO2max: $formatted milliliters per kilogram per minute."
+            )
+        }
+    }
 
     private fun mapCalories(metricId: String, snapshot: DailyHealthSnapshot): DashboardQuickStatUiModel {
         val kcal = snapshot.vitals?.activeCaloriesKcal?.roundToInt()

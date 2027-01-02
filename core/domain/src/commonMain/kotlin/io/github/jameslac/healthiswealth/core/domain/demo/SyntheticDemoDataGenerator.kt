@@ -39,6 +39,7 @@ import kotlinx.datetime.toInstant
  */
 internal object SyntheticDemoDataGenerator {
     const val DEFAULT_HISTORY_DAYS = 30
+    const val EXTENDED_HISTORY_DAYS = 90
     val DEFAULT_ANCHOR_DATE: LocalDate = LocalDate(2027, 1, 1)
     val DEFAULT_TIME_ZONE: CapturedTimeZone =
         CapturedTimeZone.fromOffsetHours(offsetHours = -8, ianaZoneId = "America/Los_Angeles")
@@ -46,12 +47,17 @@ internal object SyntheticDemoDataGenerator {
     private const val BASE_HRV_MILLIS = 62.0
     private const val BASE_RHR_BPM = 51
     private const val BASE_SLEEP_SECONDS = 27_600L
-    private const val OVERREACH_START_INDEX = 21
-    private const val OVERREACH_END_INDEX = 23
-    private const val NAP_DAY_INDEX = 25
+    private const val MACRO_SPAN_DAYS = 60.0
+    private const val OVERREACH_MAX_DAYS_FROM_TODAY = 8
+    private const val OVERREACH_MIN_DAYS_FROM_TODAY = 6
+    private const val NAP_DAYS_FROM_TODAY = 4
     private const val NIGHTLY_HRV_SAMPLES = 6
-    private const val INTRADAY_HR_STEP_HOURS = 2
-    private const val HOURS_IN_DAY = 24
+    private const val INTRADAY_HR_SLOTS = 48
+    private const val MINUTES_PER_HALF_HOUR = 30
+    private const val SLEEP_END_HALF_HOUR_SLOT = 13
+    private const val WORKOUT_START_HALF_HOUR_SLOT = 15
+    private const val WORKOUT_END_HALF_HOUR_SLOT = 17
+    private const val EVENING_WIND_DOWN_SLOT = 43
     private const val SYNC_HOUR = 19
     private const val MIRROR_SHIFT_SECONDS = 42L
     private const val MIRROR_STEP_OFFSET = 140
@@ -98,7 +104,8 @@ internal object SyntheticDemoDataGenerator {
         val dayStart = LocalDateTime(date.year, date.month, date.day, 0, 0, 0)
             .toInstant(timeZone.utcOffset.asTimeZone())
         val primaryProvenance = primaryProvenanceFor(profile, date, dayStart + SYNC_HOUR.hours, timeZone)
-        val physiology = computeDayPhysiology(index, historyDays)
+        val daysFromToday = (historyDays - 1) - index
+        val physiology = computeDayPhysiology(daysFromToday)
 
         val workout = SyntheticWorkoutBuilder.buildWorkoutForDay(
             index = index,
@@ -111,7 +118,7 @@ internal object SyntheticDemoDataGenerator {
 
         val sleep = buildPrimarySleep(date, dayStart, physiology.sleepSeconds, primaryProvenance)
         acc.sleeps += sleep
-        if (index == NAP_DAY_INDEX) {
+        if (daysFromToday == NAP_DAYS_FROM_TODAY) {
             acc.sleeps += buildAfternoonNap(date, dayStart, primaryProvenance)
         }
 
@@ -145,35 +152,36 @@ internal object SyntheticDemoDataGenerator {
         }
     }
 
-    private fun computeDayPhysiology(index: Int, totalDays: Int): DayPhysiology {
-        val isToday = index == totalDays - 1
-        val isOverreached = index in OVERREACH_START_INDEX..OVERREACH_END_INDEX
-        val angle = (2.0 * PI * index.toDouble()) / DAYS_IN_WEEK.toDouble()
+    private fun computeDayPhysiology(daysFromToday: Int): DayPhysiology {
+        val isToday = daysFromToday == 0
+        val isOverreached = daysFromToday in OVERREACH_MIN_DAYS_FROM_TODAY..OVERREACH_MAX_DAYS_FROM_TODAY
+        val canonicalOffset = (DEFAULT_HISTORY_DAYS - 1) - daysFromToday
+        val angle = (2.0 * PI * canonicalOffset.toDouble()) / DAYS_IN_WEEK.toDouble()
         val wave = sin(angle)
         val secondaryWave = cos(angle * 0.5)
-
-        val hrvMillis = when {
-            isToday -> 66.0
-            isOverreached -> 50.0 + (index - OVERREACH_START_INDEX) * 1.5
-            else -> BASE_HRV_MILLIS + wave * 4.5 + secondaryWave * 2.0
-        }
-        val restingHr = when {
-            isToday -> 49
-            isOverreached -> 57
-            else -> BASE_RHR_BPM - (wave * 2.0).roundToInt()
-        }
+        val macroDaysBeyond30 = (daysFromToday - (DEFAULT_HISTORY_DAYS - 1)).coerceAtLeast(0)
+        val macroRatio = (macroDaysBeyond30.toDouble() / MACRO_SPAN_DAYS).coerceIn(0.0, 1.0)
+        val hrvMillis = SyntheticMacroPhysiology.resolveHrv(
+            daysFromToday,
+            wave,
+            secondaryWave,
+            macroDaysBeyond30,
+            macroRatio
+        )
+        val restingHr = SyntheticMacroPhysiology.resolveRestingHr(daysFromToday, wave, macroDaysBeyond30, macroRatio)
         val sleepSeconds = when {
             isToday -> 28_080L
             isOverreached -> 20_700L
             else -> BASE_SLEEP_SECONDS + (secondaryWave * 2_100.0).roundToInt().toLong()
         }
-        val slot = index % DAYS_IN_WEEK
-        val steps = stepsForSlot(isToday, slot, index)
+        val slot = canonicalOffset.mod(DAYS_IN_WEEK)
+        val steps = stepsForSlot(isToday, slot, canonicalOffset)
         val sleepScore = ((sleepSeconds.toDouble() / 28_800.0) * 90.0).roundToInt().coerceIn(52, 96)
         val readiness = (78.0 + (hrvMillis - BASE_HRV_MILLIS) * 2.1 - (restingHr - BASE_RHR_BPM) * 2.4)
             .roundToInt()
             .coerceIn(38, 95)
         val skinTempDelta = if (isOverreached) 0.32 else ((wave * 0.12 * 100.0).roundToInt() / 100.0)
+        val vo2Max = SyntheticMacroPhysiology.resolveVo2Max(daysFromToday, macroDaysBeyond30, macroRatio)
 
         return DayPhysiology(
             hrvMillis = (hrvMillis * 10.0).roundToInt() / 10.0,
@@ -183,11 +191,12 @@ internal object SyntheticDemoDataGenerator {
             readinessIndex = readiness,
             sleepScoreIndex = sleepScore,
             skinTempDeltaCelsius = skinTempDelta,
+            vo2MaxMlKgMin = (vo2Max * 10.0).roundToInt() / 10.0,
             isHighIntensityDay = isToday || slot == 2 || slot == 5
         )
     }
 
-    private fun stepsForSlot(isToday: Boolean, slot: Int, index: Int): Int {
+    private fun stepsForSlot(isToday: Boolean, slot: Int, canonicalOffset: Int): Int {
         val baseStepsBySlot = intArrayOf(9_100, 7_200, 11_350, 6_800, 9_300, 14_200, 7_400)
         val todaySteps = 9_840
         val jitterMod = 750
@@ -195,7 +204,7 @@ internal object SyntheticDemoDataGenerator {
         return if (isToday) {
             todaySteps
         } else {
-            baseStepsBySlot[slot] + (index * jitterStep) % jitterMod
+            baseStepsBySlot[slot] + (canonicalOffset * jitterStep).mod(jitterMod)
         }
     }
 
@@ -213,11 +222,13 @@ internal object SyntheticDemoDataGenerator {
         val deepSeconds = (totalSleepSeconds * 0.21).roundToInt().toLong()
         val remSeconds = (totalSleepSeconds * 0.23).roundToInt().toLong()
         val lightSeconds = (totalSleepSeconds - deepSeconds - remSeconds).coerceAtLeast(0L)
-
-        val t1 = onsetInstant + (lightSeconds / 2).seconds
-        val t2 = t1 + deepSeconds.seconds
-        val t3 = t2 + awakeSeconds.seconds
-        val t4 = t3 + remSeconds.seconds
+        val stages = SyntheticMacroPhysiology.buildUltradianSleepStages(
+            onsetInstant = onsetInstant,
+            lightSeconds = lightSeconds,
+            deepSeconds = deepSeconds,
+            remSeconds = remSeconds,
+            awakeSeconds = awakeSeconds
+        )
 
         return SleepSession(
             id = "${provenance.sourceId}-sleep-$wakeDate",
@@ -230,13 +241,7 @@ internal object SyntheticDemoDataGenerator {
             totalSleepSeconds = totalSleepSeconds,
             inBedSeconds = inBedSeconds,
             stageBreakdown = SleepStageBreakdown(lightSeconds, deepSeconds, remSeconds, awakeSeconds),
-            stages = listOf(
-                SleepStageInterval(SleepStageKind.LIGHT, onsetInstant, t1),
-                SleepStageInterval(SleepStageKind.DEEP, t1, t2),
-                SleepStageInterval(SleepStageKind.AWAKE, t2, t3),
-                SleepStageInterval(SleepStageKind.REM, t3, t4),
-                SleepStageInterval(SleepStageKind.LIGHT, t4, wakeInstant)
-            ),
+            stages = stages,
             provenance = provenance.copy(externalRecordId = "${provenance.sourceId}-sleep-$wakeDate")
         )
     }
@@ -266,18 +271,34 @@ internal object SyntheticDemoDataGenerator {
         workout: ActivityRecord?,
         provenance: DataProvenance
     ): DailyHeartRateSummary {
-        val samples = (0 until HOURS_IN_DAY step INTRADAY_HR_STEP_HOURS).map { hour ->
+        val overnightDip = 2
+        val ambulatoryLift = 16
+        val eveningLift = 9
+        val workoutFallbackLift = 75
+        val samples = (0 until INTRADAY_HR_SLOTS).map { slot ->
             val bpm = when {
-                hour < 6 -> restingHrBpm + (hour % 2)
-                hour == 8 && workout != null -> workout.averageHrBpm ?: (restingHrBpm + 75)
-                else -> restingHrBpm + 16 + ((hour * 3) % 11)
+                slot <= SLEEP_END_HALF_HOUR_SLOT -> {
+                    val wave = (slot % 4) - overnightDip
+                    (restingHrBpm + wave).coerceAtLeast(HeartRateSample.MIN_BPM)
+                }
+                workout != null && slot in WORKOUT_START_HALF_HOUR_SLOT..WORKOUT_END_HALF_HOUR_SLOT -> {
+                    val target = workout.averageHrBpm ?: (restingHrBpm + workoutFallbackLift)
+                    if (slot == WORKOUT_START_HALF_HOUR_SLOT + 1) {
+                        workout.maxHrBpm ?: target
+                    } else {
+                        target
+                    }
+                }
+                slot >= EVENING_WIND_DOWN_SLOT -> restingHrBpm + eveningLift + (slot % 3)
+                else -> restingHrBpm + ambulatoryLift + ((slot * 5) % 13)
             }
-            HeartRateSample(timestamp = dayStart + hour.hours, bpm = bpm)
+            HeartRateSample(timestamp = dayStart + (slot * MINUTES_PER_HALF_HOUR).minutes, bpm = bpm)
         }
+        val floorBpm = (restingHrBpm - overnightDip).coerceAtLeast(HeartRateSample.MIN_BPM)
         return DailyHeartRateSummary(
             date = date,
             restingHrBpm = restingHrBpm,
-            minHrBpm = (restingHrBpm - 2).coerceAtLeast(HeartRateSample.MIN_BPM),
+            minHrBpm = minOf(floorBpm, samples.minOf { it.bpm }),
             maxHrBpm = maxOf(workout?.maxHrBpm ?: 0, samples.maxOf { it.bpm }),
             averageHrBpm = samples.map { it.bpm }.average().roundToInt(),
             samples = samples,
@@ -329,7 +350,7 @@ internal object SyntheticDemoDataGenerator {
             } else {
                 null
             },
-            vo2MaxMlKgMin = 54.5,
+            vo2MaxMlKgMin = physiology.vo2MaxMlKgMin,
             provenance = provenance.copy(externalRecordId = "${provenance.sourceId}-vitals-$date")
         )
     }
@@ -432,6 +453,128 @@ internal object SyntheticDemoDataGenerator {
         val readinessIndex: Int,
         val sleepScoreIndex: Int,
         val skinTempDeltaCelsius: Double,
+        val vo2MaxMlKgMin: Double,
         val isHighIntensityDay: Boolean
     )
+}
+
+private object SyntheticMacroPhysiology {
+    private const val BASE_HRV_MILLIS = 62.0
+    private const val TODAY_HRV_MILLIS = 66.0
+    private const val OVERREACH_FLOOR_HRV_MILLIS = 50.0
+    private const val OVERREACH_HRV_STEP_MS = 1.5
+    private const val MACRO_WAVE_HRV_MS = 3.8
+    private const val RECENT_WAVE_HRV_MS = 4.5
+    private const val SECONDARY_WAVE_HRV_MS = 2.0
+    private const val BASE_RHR_BPM = 51
+    private const val TODAY_RHR_BPM = 49
+    private const val OVERREACH_RHR_BPM = 57
+    private const val RHR_WAVE_BPM = 2.0
+    private const val BASE_VO2_MAX = 54.5
+    private const val MESOCYCLE_DAYS = 21.0
+    private const val MACRO_HRV_DRIFT_MS = 3.6
+    private const val MESOCYCLE_HRV_WAVE_MS = 2.2
+    private const val MACRO_RHR_DRIFT_BPM = 2.0
+    private const val MACRO_VO2_DRIFT = 1.6
+    private const val RECENT_VO2_SPAN = 0.4
+    private const val OVERREACH_MAX_DAYS_FROM_TODAY = 8
+    private const val OVERREACH_MIN_DAYS_FROM_TODAY = 6
+    private const val HUNDRED_PERCENT = 100L
+    private const val DEEP_CYCLE1_PCT = 46L
+    private const val DEEP_CYCLE2_PCT = 36L
+    private const val REM_CYCLE1_PCT = 14L
+    private const val REM_CYCLE2_PCT = 22L
+    private const val REM_CYCLE3_PCT = 30L
+    private const val LIGHT_SEG1_PCT = 14L
+    private const val LIGHT_SEG2_PCT = 22L
+    private const val LIGHT_SEG3_PCT = 24L
+    private const val LIGHT_SEG4_PCT = 22L
+
+    fun resolveHrv(
+        daysFromToday: Int,
+        wave: Double,
+        secondaryWave: Double,
+        macroDaysBeyond30: Int,
+        macroRatio: Double
+    ): Double {
+        val mesocycleWave = sin((2.0 * PI * daysFromToday.toDouble()) / MESOCYCLE_DAYS)
+        return when {
+            daysFromToday == 0 -> TODAY_HRV_MILLIS
+            daysFromToday in OVERREACH_MIN_DAYS_FROM_TODAY..OVERREACH_MAX_DAYS_FROM_TODAY ->
+                OVERREACH_FLOOR_HRV_MILLIS + (OVERREACH_MAX_DAYS_FROM_TODAY - daysFromToday) * OVERREACH_HRV_STEP_MS
+            macroDaysBeyond30 > 0 ->
+                BASE_HRV_MILLIS - macroRatio * MACRO_HRV_DRIFT_MS +
+                    wave * MACRO_WAVE_HRV_MS + mesocycleWave * MESOCYCLE_HRV_WAVE_MS
+            else -> BASE_HRV_MILLIS + wave * RECENT_WAVE_HRV_MS + secondaryWave * SECONDARY_WAVE_HRV_MS
+        }
+    }
+
+    fun resolveRestingHr(daysFromToday: Int, wave: Double, macroDaysBeyond30: Int, macroRatio: Double): Int = when {
+        daysFromToday == 0 -> TODAY_RHR_BPM
+        daysFromToday in OVERREACH_MIN_DAYS_FROM_TODAY..OVERREACH_MAX_DAYS_FROM_TODAY -> OVERREACH_RHR_BPM
+        macroDaysBeyond30 > 0 ->
+            BASE_RHR_BPM + (macroRatio * MACRO_RHR_DRIFT_BPM).roundToInt() - (wave * RHR_WAVE_BPM).roundToInt()
+        else -> BASE_RHR_BPM - (wave * RHR_WAVE_BPM).roundToInt()
+    }
+
+    fun resolveVo2Max(daysFromToday: Int, macroDaysBeyond30: Int, macroRatio: Double): Double {
+        val maxRecentOffset = (SyntheticDemoDataGenerator.DEFAULT_HISTORY_DAYS - 1).toDouble()
+        val recentProgress = 1.0 - (daysFromToday.coerceIn(0, maxRecentOffset.toInt()).toDouble() / maxRecentOffset)
+        return if (macroDaysBeyond30 > 0) {
+            BASE_VO2_MAX - RECENT_VO2_SPAN - macroRatio * MACRO_VO2_DRIFT
+        } else {
+            BASE_VO2_MAX - RECENT_VO2_SPAN * (1.0 - recentProgress)
+        }
+    }
+
+    fun buildUltradianSleepStages(
+        onsetInstant: Instant,
+        lightSeconds: Long,
+        deepSeconds: Long,
+        remSeconds: Long,
+        awakeSeconds: Long
+    ): List<SleepStageInterval> {
+        val deep1 = (deepSeconds * DEEP_CYCLE1_PCT) / HUNDRED_PERCENT
+        val deep2 = (deepSeconds * DEEP_CYCLE2_PCT) / HUNDRED_PERCENT
+        val deep3 = (deepSeconds - deep1 - deep2).coerceAtLeast(0L)
+        val rem1 = (remSeconds * REM_CYCLE1_PCT) / HUNDRED_PERCENT
+        val rem2 = (remSeconds * REM_CYCLE2_PCT) / HUNDRED_PERCENT
+        val rem3 = (remSeconds * REM_CYCLE3_PCT) / HUNDRED_PERCENT
+        val rem4 = (remSeconds - rem1 - rem2 - rem3).coerceAtLeast(0L)
+        val awake1 = awakeSeconds / 2L
+        val awake2 = (awakeSeconds - awake1).coerceAtLeast(0L)
+        val light1 = (lightSeconds * LIGHT_SEG1_PCT) / HUNDRED_PERCENT
+        val light2 = (lightSeconds * LIGHT_SEG2_PCT) / HUNDRED_PERCENT
+        val light3 = (lightSeconds * LIGHT_SEG3_PCT) / HUNDRED_PERCENT
+        val light4 = (lightSeconds * LIGHT_SEG4_PCT) / HUNDRED_PERCENT
+        val light5 = (lightSeconds - light1 - light2 - light3 - light4).coerceAtLeast(0L)
+
+        val plan = listOf(
+            SleepStageKind.LIGHT to light1,
+            SleepStageKind.DEEP to deep1,
+            SleepStageKind.REM to rem1,
+            SleepStageKind.LIGHT to light2,
+            SleepStageKind.DEEP to deep2,
+            SleepStageKind.AWAKE to awake1,
+            SleepStageKind.REM to rem2,
+            SleepStageKind.LIGHT to light3,
+            SleepStageKind.DEEP to deep3,
+            SleepStageKind.REM to rem3,
+            SleepStageKind.AWAKE to awake2,
+            SleepStageKind.LIGHT to light4,
+            SleepStageKind.REM to rem4,
+            SleepStageKind.LIGHT to light5
+        )
+
+        var cursor = onsetInstant
+        return buildList {
+            for ((kind, durationSec) in plan) {
+                if (durationSec > 0L) {
+                    val next = cursor + durationSec.seconds
+                    add(SleepStageInterval(stage = kind, startTime = cursor, endTime = next))
+                    cursor = next
+                }
+            }
+        }
+    }
 }

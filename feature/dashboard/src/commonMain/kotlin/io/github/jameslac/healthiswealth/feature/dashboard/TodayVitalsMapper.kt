@@ -62,7 +62,7 @@ internal object TodayVitalsMapper {
             }
             vitals?.vo2MaxMlKgMin?.let { vo2 ->
                 val v = DashboardFormatting.formatOneDecimal(vo2)
-                add(SecondaryVitalChipUiModel(QuickStatMetricIds.DAILY_LOAD, "VO2max", v, false, "VO2max: $v."))
+                add(SecondaryVitalChipUiModel(QuickStatMetricIds.VO2_MAX, "VO2max", v, false, "VO2max: $v."))
             }
             if (snapshot.naps.isNotEmpty()) {
                 val napText = "+${DashboardFormatting.formatDurationHm(
